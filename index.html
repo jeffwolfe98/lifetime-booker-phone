@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Booker">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Lifetime Booker</title>
+<style>
+  :root { --ink:#111; --mute:#777; --line:#e8e4de; --bg:#f4f2ef; --bronze:#a8865a; --bronze-dk:#7d6240; --ok:#2f7d4f; --bad:#b3261e; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.45 -apple-system, "Helvetica Neue", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  header { position:sticky; top:0; z-index:10; padding: calc(env(safe-area-inset-top) + 14px) 20px 14px;
+    background: linear-gradient(180deg,#0b0b0b 0%,#0b0b0b 60%,#3a2c1c 100%); color:#fff; }
+  .brand { display:flex; align-items:center; justify-content:space-between; }
+  .brand h1 { margin:0; font-weight:300; font-size:19px; letter-spacing:.08em; text-transform:uppercase; }
+  .brand h1 b { font-weight:600; }
+  .mode { font-size:10px; letter-spacing:.14em; text-transform:uppercase; padding:5px 9px; border:1px solid var(--bronze); color:#e9d8bf; }
+  .mode.live { background:var(--bronze); color:#111; }
+  .status { margin-top:8px; font-size:12px; color:#c9b89f; display:flex; align-items:center; gap:7px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#777; }
+  .dot.on { background:#4ade80; } .dot.off { background:#f87171; }
+  nav { display:flex; margin-top:14px; border-bottom:1px solid #3a3a3a; }
+  nav button { flex:1; background:none; border:0; color:#aaa; font: 12px/1 inherit; letter-spacing:.14em; text-transform:uppercase; padding:10px 0 12px; border-bottom:2px solid transparent; }
+  nav button.on { color:#fff; border-bottom-color:var(--bronze); }
+  main { padding:18px 16px calc(env(safe-area-inset-bottom) + 90px); max-width:640px; margin:0 auto; }
+  h2 { font-weight:300; font-size:26px; margin:6px 4px 14px; }
+  .card { background:#fff; padding:16px 18px; margin-bottom:10px; border-left:3px solid var(--ink); }
+  .card.class { border-left-color: var(--bronze); }
+  .card .top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .title { font-weight:600; letter-spacing:.02em; }
+  .sub { color:var(--mute); font-size:14px; margin-top:3px; }
+  .tag { font-size:10px; letter-spacing:.14em; text-transform:uppercase; padding:4px 8px; background:#f1ede7; color:var(--bronze-dk); white-space:nowrap; }
+  .tag.booked, .tag.dry-run-ok, .tag.test-ok { background:#e3f1e8; color:var(--ok); }
+  .tag.missed { background:#fbe7e5; color:var(--bad); }
+  .tag.booking { background:var(--ink); color:#fff; }
+  .actions { margin-top:10px; display:flex; gap:16px; }
+  .link { background:none; border:0; padding:0; color:var(--bronze-dk); font-size:11px; letter-spacing:.14em; text-transform:uppercase; }
+  .empty { color:var(--mute); padding:30px 8px; text-align:center; }
+  .btn { display:block; width:100%; padding:15px; font: 13px/1 inherit; letter-spacing:.14em; text-transform:uppercase; border:1px solid var(--ink); background:var(--ink); color:#fff; margin-top:10px; }
+  .btn.ghost { background:#fff; color:var(--ink); }
+  .fab { position:fixed; right:18px; bottom: calc(env(safe-area-inset-bottom) + 18px); width:58px; height:58px; border-radius:50%; border:0; background:var(--ink); color:#fff; font-size:30px; line-height:58px; box-shadow:0 6px 20px rgba(0,0,0,.25); }
+  /* sheet */
+  .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:20; display:none; }
+  .sheet { position:fixed; left:0; right:0; bottom:0; z-index:21; background:#fff; max-height:92vh; overflow:auto; padding:20px 18px calc(env(safe-area-inset-bottom) + 20px); transform:translateY(100%); transition:transform .25s cubic-bezier(.2,.7,.2,1); }
+  .sheet.open { transform:none; } .sheet-bg.open { display:block; }
+  .seg { display:flex; border:1px solid var(--ink); margin-bottom:16px; }
+  .seg button { flex:1; padding:11px; background:#fff; border:0; font: 12px/1 inherit; letter-spacing:.12em; text-transform:uppercase; }
+  .seg button.on { background:var(--ink); color:#fff; }
+  label.f { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--bronze-dk); margin:14px 0 6px; }
+  input[type=text], input[type=time], select { width:100%; font: 16px inherit; padding:12px; border:1px solid #cfcac3; background:#fff; border-radius:0; -webkit-appearance:none; }
+  .chips { display:flex; flex-wrap:wrap; gap:7px; }
+  .chip { padding:9px 13px; border:1px solid #cfcac3; background:#fff; font-size:14px; }
+  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .two { display:flex; gap:10px; } .two > * { flex:1; }
+  .hint { font-size:13px; color:var(--mute); margin-top:6px; }
+  .toggle { display:flex; justify-content:space-between; align-items:center; padding:6px 0; }
+  .sw { width:50px; height:30px; border-radius:15px; background:#ccc; position:relative; border:0; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
+  .sw.on { background:var(--bronze); } .sw.on::after { left:23px; }
+  code { background:#f1ede7; padding:2px 6px; font-size:13px; word-break:break-all; }
+  .toast { position:fixed; left:50%; top: calc(env(safe-area-inset-top) + 12px); transform:translateX(-50%); background:#111; color:#fff; padding:10px 16px; font-size:14px; z-index:30; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1><b>Lifetime</b> Booker</h1><span id="mode" class="mode">Test mode</span></div>
+  <div class="status"><span id="dot" class="dot"></span><span id="statusText">Connecting…</span></div>
+  <nav>
+    <button data-tab="upcoming" class="on">Upcoming</button>
+    <button data-tab="wishes">Wish list</button>
+    <button data-tab="history">History</button>
+    <button data-tab="settings">More</button>
+  </nav>
+</header>
+<main id="main"></main>
+<button class="fab" id="fab" aria-label="Add">+</button>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://zzdohsyyuhlgpzofeuqe.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_APk8Ze1HM6MXeGFE8pBwVw_xOe5hHkD';
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const list = s => s.split(',').map(x => x.trim()).filter(Boolean);
+const fmtWhen = iso => new Date(iso).toLocaleString([], { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+const fmt12 = hhmm => { const [h,m] = hhmm.split(':').map(Number); return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
+const newId = () => Math.random().toString(16).slice(2, 10);
+
+// household secret: from the link (#k=...) once, then remembered on this phone
+const hashKey = new URLSearchParams(location.hash.slice(1)).get('k');
+if (hashKey) { localStorage.setItem('lbKey', hashKey); history.replaceState(null, '', location.pathname); }
+const KEY = localStorage.getItem('lbKey');
+
+async function rpc(fn, args) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method:'POST',
+    headers: { apikey: SUPABASE_KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ p_secret: KEY, ...args }) });
+  const t = await r.text();
+  if (!r.ok) throw new Error(t.slice(0, 160));
+  return t ? JSON.parse(t) : null;
+}
+
+let S = null, tab = 'upcoming';
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); }
+
+async function load() {
+  try { S = await rpc('lb_get', {}); render(); }
+  catch (e) { $('#statusText').textContent = 'Can’t reach the server'; $('#dot').className = 'dot off'; }
+}
+
+function header() {
+  const live = S.settings?.dryRun === false;
+  $('#mode').textContent = live ? 'Live' : 'Test mode';
+  $('#mode').className = 'mode' + (live ? ' live' : '');
+  const seen = S.engine_seen_at ? (Date.now() - new Date(S.engine_seen_at)) / 60000 : Infinity;
+  const on = seen < 3;
+  $('#dot').className = 'dot ' + (on ? 'on' : 'off');
+  $('#statusText').textContent = on ? 'Computer online' : (S.engine_seen_at ? `Computer offline · last seen ${fmtWhen(S.engine_seen_at)}` : 'Computer not connected yet');
+  const out = (S.people || []).filter(p => p.signedOut).map(p => p.name);
+  if (out.length) $('#statusText').textContent += ` · ${out.join(', ')} needs to sign in`;
+}
+
+const personName = id => (S.people || []).find(p => p.id === id)?.name || '?';
+function wishText(w) {
+  const days = w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
+  if (w.type === 'class') return { t: w.names.join(' / '), s: `${w.instructors?.length ? 'with ' + w.instructors.join(' / ') + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${days} · for ${w.who.join(' & ')}` };
+  return { t: `Pickleball · ${w.duration} min`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}` };
+}
+
+function render() {
+  if (!S) return;
+  header();
+  const m = $('#main');
+  $('#fab').style.display = tab === 'wishes' ? 'block' : 'none';
+  if (tab === 'upcoming') {
+    const T = S.upcoming || [];
+    m.innerHTML = `<h2>Upcoming</h2>` + (T.length ? T.map(t => {
+      const [title, ...rest] = t.label.split(' · ');
+      return `<div class="card ${t.kind}"><div class="top"><div><div class="title">${esc(title)}</div>
+        <div class="sub">${esc(rest.join(' · '))}</div><div class="sub">Opens ${fmtWhen(t.opensAt)}</div></div>
+        <span class="tag ${esc(t.status)}">${esc(t.status)}</span></div>
+        <div class="actions"><button class="link" data-test="${esc(t.key)}">Test now</button></div></div>`; }).join('')
+      : `<div class="empty">Nothing lined up yet. Add something to your wish list.</div>`)
+      + `<button class="btn ghost" data-cmd="scan">Check the schedule now</button>`;
+  }
+  if (tab === 'wishes') {
+    const W = S.wishes || [];
+    m.innerHTML = `<h2>Wish list</h2>` + (W.length ? W.map(w => { const x = wishText(w); return `
+      <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div><div class="sub">${esc(x.s)}</div></div>
+      ${w.paused ? '<span class="tag missed">Paused</span>' : ''}</div>
+      <div class="actions"><button class="link" data-edit="${w.id}">Edit</button><button class="link" data-pause="${w.id}">${w.paused ? 'Resume' : 'Pause'}</button>
+      <button class="link" data-del="${w.id}">Delete</button></div></div>`; }).join('')
+      : `<div class="empty">Tap + to add a class or court.</div>`);
+  }
+  if (tab === 'history') {
+    const H = S.history || [];
+    m.innerHTML = `<h2>History</h2>` + (H.length ? H.map(h => `<div class="card"><div class="top"><div><div class="sub">${fmtWhen(h.at)}</div>
+      <div>${esc(h.detail)}</div></div><span class="tag ${esc(h.status)}">${esc(h.status)}</span></div></div>`).join('')
+      : `<div class="empty">No bookings yet.</div>`);
+  }
+  if (tab === 'settings') {
+    const live = S.settings?.dryRun === false;
+    m.innerHTML = `<h2>More</h2>
+      <div class="card"><div class="toggle"><div><div class="title">Book for real</div><div class="sub">Off = test mode: goes to “Finish”, then cancels.</div></div>
+        <button class="sw ${live ? 'on' : ''}" id="liveSw"></button></div></div>
+      <div class="card"><div class="title">Phone alerts</div><div class="sub">Install the free <b>ntfy</b> app, tap +, and subscribe to:</div>
+        <p><code>${esc(S.settings?.ntfyTopic || '—')}</code></p></div>
+      <div class="card"><div class="title">People on the computer</div>
+        <div class="sub">${(S.people || []).map(p => esc(p.name) + (p.holder ? ' (main)' : '') + (p.signedOut ? ' — needs sign-in' : '')).join('<br>') || 'None yet'}</div>
+        <div class="sub" style="margin-top:8px">Adding people and Life Time sign-in happen on the computer.</div></div>
+      <div class="card"><div class="title">Recent activity</div><div class="sub" style="white-space:pre-wrap;font-size:12px">${esc((S.log || []).slice(0, 12).join('\n'))}</div></div>`;
+    $('#liveSw').onclick = async () => {
+      if (!live && !confirm('Turn on real booking? The computer will make actual reservations.')) return;
+      await saveWishes(S.wishes, { dryRun: live }); toast(live ? 'Test mode on' : 'Booking for real');
+    };
+  }
+}
+
+async function saveWishes(wishes, settings) {
+  S.wishes = wishes; if (settings) S.settings = { ...S.settings, ...settings };
+  render();
+  await rpc('lb_put_wishes', { p_wishes: wishes, p_settings: settings || {} });
+  toast('Saved — the computer picks it up within a minute');
+}
+
+// ---------- add / edit sheet ----------
+function openSheet(w) {
+  const isNew = !w;
+  w = w ? structuredClone(w) : { type: 'class', who: [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
+  const people = S.people || [];
+  const draw = () => {
+    const c = w.type === 'class';
+    $('#sheet').innerHTML = `
+      ${isNew ? `<div class="seg"><button data-type="class" class="${c ? 'on' : ''}">Class</button><button data-type="court" class="${!c ? 'on' : ''}">Pickleball court</button></div>` : `<h2 style="margin-top:0">Edit</h2>`}
+      ${c ? `
+        <label class="f">For</label><div class="chips">${people.map(p => `<button class="chip ${w.who.includes(p.name) ? 'on' : ''}" data-who="${esc(p.name)}">${esc(p.name)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>
+        <label class="f">Class names</label><input type="text" id="names" value="${esc(w.names.join(', '))}" placeholder="LIFE BARRE, MB360">
+        <div class="hint">As shown on the schedule. Comma between options; first = favorite.</div>
+        <label class="f">Instructors (optional)</label><input type="text" id="instructors" value="${esc((w.instructors || []).join(', '))}" placeholder="Stacey, Morgan">
+        <label class="f">Days</label><div class="chips">${DAYS.map((d, i) => `<button class="chip ${w.days.includes(i) ? 'on' : ''}" data-day="${i}">${d}</button>`).join('')}</div>
+        <label class="f">Class starts between</label><div class="two"><input type="time" id="from" value="${w.from}"><input type="time" id="to" value="${w.to}"></div>`
+      : `
+        <label class="f">Book under</label><div class="chips">${people.map(p => `<button class="chip ${w.personId === p.id ? 'on' : ''}" data-person="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+        <div class="hint">Courts book under that person’s own Life Time login. One court per person per day.</div>
+        <label class="f">Days</label><div class="chips">${DAYS.map((d, i) => `<button class="chip ${w.days.includes(i) ? 'on' : ''}" data-day="${i}">${d}</button>`).join('')}</div>
+        <label class="f">Start times, favorite first</label><input type="text" id="times" value="${esc((w.times || []).join(', '))}" placeholder="08:00, 08:30, 07:30">
+        <div class="hint">24-hour times, e.g. 18:00 for 6 PM.</div>
+        <label class="f">Length</label><div class="chips">${[90, 60].map(n => `<button class="chip ${w.duration === n ? 'on' : ''}" data-dur="${n}">${n} min</button>`).join('')}</div>`}
+      <button class="btn" id="saveW">${isNew ? 'Add to wish list' : 'Save'}</button>
+      <button class="btn ghost" id="cancelW">Cancel</button>`;
+  };
+  const read = () => {
+    if (w.type === 'class') { w.names = list($('#names').value); w.instructors = list($('#instructors').value); w.from = $('#from').value; w.to = $('#to').value; }
+    else w.times = list($('#times').value).map(t => t.padStart(5, '0'));
+  };
+  draw();
+  $('#sheet').onclick = async e => {
+    const d = e.target.dataset;
+    if (d.type) { read(); w = d.type === 'class' ? { type:'class', who:[], names:[], instructors:[], days:w.days, from:'06:00', to:'10:00', perDay:1 }
+                                               : { type:'court', personId: people.find(p => p.holder)?.id, days:w.days, times:[], duration:90 }; draw(); }
+    if (d.who) { read(); w.who = w.who.includes(d.who) ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; draw(); }
+    if (d.day) { read(); const i = Number(d.day); w.days = w.days.includes(i) ? w.days.filter(x => x !== i) : [...w.days, i].sort(); draw(); }
+    if (d.person) { read(); w.personId = d.person; draw(); }
+    if (d.dur) { read(); w.duration = Number(d.dur); draw(); }
+    if (e.target.id === 'cancelW') closeSheet();
+    if (e.target.id === 'saveW') {
+      read();
+      if (w.type === 'class' && (!w.who.length || !w.names.length)) return toast('Pick who, and at least one class name');
+      if (w.type === 'court' && (!w.personId || !w.times.length || w.times.some(t => !/^\d{2}:\d{2}$/.test(t)))) return toast('Pick a person and times like 08:00');
+      if (!w.id) w.id = newId();
+      const W = (S.wishes || []).filter(x => x.id !== w.id).concat(isNew ? [w] : []);
+      if (!isNew) W.splice((S.wishes || []).findIndex(x => x.id === w.id), 0, w);
+      closeSheet();
+      await saveWishes(W);
+    }
+  };
+  $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
+}
+function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); }
+$('#sheetBg').onclick = closeSheet;
+$('#fab').onclick = () => openSheet();
+
+document.querySelector('nav').onclick = e => {
+  if (!e.target.dataset.tab) return;
+  tab = e.target.dataset.tab;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === e.target));
+  render();
+};
+
+$('#main').onclick = async e => {
+  const d = e.target.dataset;
+  if (d.cmd || d.test) {
+    await rpc('lb_command', { p_cmd: d.cmd || 'test:' + d.test });
+    toast(d.cmd ? 'Asked the computer to check' : 'Test started on the computer');
+  }
+  if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
+  if (d.pause) await saveWishes(S.wishes.map(w => w.id === d.pause ? { ...w, paused: !w.paused } : w));
+  if (d.del && confirm('Delete this wish?')) await saveWishes(S.wishes.filter(w => w.id !== d.del));
+};
+
+if (!KEY) {
+  $('#main').innerHTML = `<h2>Almost there</h2><div class="card"><div class="sub">Open this app using the link from the computer app (Settings → Phone app link). That link connects this phone to your family’s list.</div></div>`;
+  $('#statusText').textContent = 'Not connected';
+} else {
+  load();
+  setInterval(load, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+}
+</script>
+</body>
+</html>
