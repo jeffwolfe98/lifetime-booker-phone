@@ -97,8 +97,9 @@ const fmt12 = hhmm => { const [h,m] = hhmm.split(':').map(Number); return `${(h%
 const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
-const hashKey = new URLSearchParams(location.hash.slice(1)).get('k');
-if (hashKey) { localStorage.setItem('lbKey', hashKey); history.replaceState(null, '', location.pathname); }
+// The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
+const urlKey = new URLSearchParams(location.search).get('k') || new URLSearchParams(location.hash.slice(1)).get('k');
+if (urlKey) { localStorage.setItem('lbKey', urlKey); history.replaceState(null, '', location.pathname + '?k=' + urlKey); }
 const KEY = localStorage.getItem('lbKey');
 
 async function rpc(fn, args) {
@@ -268,7 +269,11 @@ $('#main').onclick = async e => {
 };
 
 if (!KEY) {
-  $('#main').innerHTML = `<h2>Almost there</h2><div class="card"><div class="sub">Open this app using the link from the computer app (Settings → Phone app link). That link connects this phone to your family’s list.</div></div>`;
+  $('#main').innerHTML = `<h2>Almost there</h2><div class="card"><div class="sub">Open this app using the link from the computer app (Settings → Phone app link). That link connects this phone to your family’s list.</div>
+    <div class="sub" style="margin-top:14px">Or paste the link here:</div>
+    <input id="pasteLink" placeholder="Paste link" style="width:100%;padding:10px;margin-top:6px;font-size:16px;box-sizing:border-box">
+    <button id="pasteGo" style="margin-top:10px;padding:10px 16px;font-size:16px">Connect</button></div>`;
+  $('#pasteGo').onclick = () => { const m = $('#pasteLink').value.match(/k=([0-9a-f]{32,})/i); if (m) { location.href = location.pathname + '?k=' + m[1]; } else alert('That link has no connect code.'); };
   $('#statusText').textContent = 'Not connected';
 } else {
   load();
