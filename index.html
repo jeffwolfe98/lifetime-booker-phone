@@ -193,16 +193,47 @@ async function saveWishes(wishes, settings) {
 }
 
 // ---------- add / edit sheet ----------
+let CAT = null;
+async function loadCatalog() {
+  if (CAT) return CAT;
+  try { CAT = (await rpc('lb_get_catalog', {})) || {}; } catch { CAT = {}; }
+  CAT.classes = (CAT.classes || []).filter(c => c.title && !/pool|swim|lap|court|open gym/i.test(c.title + ' ' + (c.location || '')));
+  return CAT;
+}
+const hhmm = m => { m = Math.max(0, Math.min(1439, m)); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+function classPicker() {
+  if (!CAT) return `<div class="hint">Loading the schedule…</div>`;
+  if (!CAT.classes.length) return `<div class="hint">The schedule shows up here after the computer finishes a scan.</div>`;
+  const by = {};
+  for (const c of CAT.classes) (by[c.title] = by[c.title] || []).push(c);
+  const titles = Object.keys(by).sort((a, b) => a.localeCompare(b));
+  return `<select id="pick" style="width:100%;padding:12px;font-size:16px;background:#fff;border:1px solid #ccc"><option value="">Pick a class…</option>${
+    titles.map(t => `<optgroup label="${esc(t)}">${by[t].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.start - b.start)
+      .map(c => `<option value="${CAT.classes.indexOf(c)}">${DAYS[c.day]} ${esc(c.time.split(' to ')[0])}${c.instructor ? ' · ' + esc(c.instructor) : ''}</option>`).join('')}</optgroup>`).join('')}</select>
+    <label class="f">Or paste a Life Time class link</label>
+    <div class="two"><input type="url" id="classLink" placeholder="https://my.lifetime.life/…eventId=…"><button class="btn" id="lookLink" style="margin:0">Use link</button></div>`;
+}
+function fromLink(url) {
+  const m = String(url).match(/eventId=([A-Za-z0-9%=_-]+)/);
+  if (!m) return { error: 'That link has no class in it.' };
+  const id = decodeURIComponent(m[1]);
+  const c = (CAT?.classes || []).find(c => (c.ids || []).includes(id));
+  if (c) return { c };
+  let date = ''; try { date = (atob(id).match(/\d{4}-\d{2}-\d{2}/) || [])[0] || ''; } catch {}
+  return { error: date ? `Couldn't find that class (${date}). Only the next 2 weeks are known — pick from the list instead.` : 'Couldn’t read that link.' };
+}
 function openSheet(w) {
   const isNew = !w;
   w = w ? structuredClone(w) : { type: 'class', who: [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
   const people = S.people || [];
+  const forNames = () => (CAT?.participants?.length ? CAT.participants : people.map(p => p.name));
   const draw = () => {
     const c = w.type === 'class';
     $('#sheet').innerHTML = `
       ${isNew ? `<div class="seg"><button data-type="class" class="${c ? 'on' : ''}">Class</button><button data-type="court" class="${!c ? 'on' : ''}">Pickleball court</button></div>` : `<h2 style="margin-top:0">Edit</h2>`}
       ${c ? `
-        <label class="f">For</label><div class="chips">${people.map(p => `<button class="chip ${w.who.includes(p.name) ? 'on' : ''}" data-who="${esc(p.name)}">${esc(p.name)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>
+        <label class="f">For</label><div class="chips">${forNames().map(n => `<button class="chip ${w.who.includes(n) ? 'on' : ''}" data-who="${esc(n)}">${esc(n)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>
+        <label class="f">Pick from the schedule</label>${classPicker()}
         <label class="f">Class names</label><input type="text" id="names" value="${esc(w.names.join(', '))}" placeholder="LIFE BARRE, MB360">
         <div class="hint">As shown on the schedule. Comma between options; first = favorite.</div>
         <label class="f">Instructors (optional)</label><input type="text" id="instructors" value="${esc((w.instructors || []).join(', '))}" placeholder="Stacey, Morgan">
@@ -223,8 +254,17 @@ function openSheet(w) {
     else w.times = list($('#times').value).map(t => t.padStart(5, '0'));
   };
   draw();
+  const useClass = c => {
+    read();
+    w.names = [c.title]; w.instructors = c.instructor ? [c.instructor] : [];
+    w.days = [c.day]; w.from = hhmm(c.start - 15); w.to = hhmm(c.start + 15);
+    draw(); toast(`${c.title} · ${DAYS[c.day]} ${c.time.split(' to ')[0]}`);
+  };
+  if (!CAT) loadCatalog().then(() => { if ($('#sheet').classList.contains('open')) { read(); draw(); } });
+  $('#sheet').onchange = e => { if (e.target.id === 'pick' && e.target.value !== '') useClass(CAT.classes[Number(e.target.value)]); };
   $('#sheet').onclick = async e => {
     const d = e.target.dataset;
+    if (e.target.id === 'lookLink') { const r = fromLink($('#classLink').value); return r.c ? useClass(r.c) : toast(r.error); }
     if (d.type) { read(); w = d.type === 'class' ? { type:'class', who:[], names:[], instructors:[], days:w.days, from:'06:00', to:'10:00', perDay:1 }
                                                : { type:'court', personId: people.find(p => p.holder)?.id, days:w.days, times:[], duration:90 }; draw(); }
     if (d.who) { read(); w.who = w.who.includes(d.who) ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; draw(); }
