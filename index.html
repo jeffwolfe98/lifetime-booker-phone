@@ -52,7 +52,7 @@
   .seg button { flex:1; padding:11px; background:#fff; border:0; font: 12px/1 inherit; letter-spacing:.12em; text-transform:uppercase; }
   .seg button.on { background:var(--ink); color:#fff; }
   label.f { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--bronze-dk); margin:14px 0 6px; }
-  input[type=text], input[type=time], select { width:100%; font: 16px inherit; padding:12px; border:1px solid #cfcac3; background:#fff; border-radius:0; -webkit-appearance:none; }
+  input[type=text], input[type=email], input[type=password], input[type=url], input[type=time], select { width:100%; font: 16px inherit; padding:12px; border:1px solid #cfcac3; background:#fff; border-radius:0; -webkit-appearance:none; }
   .chips { display:flex; flex-wrap:wrap; gap:7px; }
   .chip { padding:9px 13px; border:1px solid #cfcac3; background:#fff; font-size:14px; }
   .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
@@ -176,8 +176,10 @@ function render() {
         <p><code>${esc(S.settings?.ntfyTopic || '—')}</code></p></div>
       <div class="card"><div class="title">People on the computer</div>
         <div class="sub">${(S.people || []).map(p => esc(p.name) + (p.holder ? ' (main)' : '') + (p.signedOut ? ' — needs sign-in' : '')).join('<br>') || 'None yet'}</div>
-        <div class="sub" style="margin-top:8px">Adding people and Life Time sign-in happen on the computer.</div></div>
+        <button class="btn" id="addLogin" style="margin-top:12px">Add / update Life Time login</button>
+        <div class="sub" style="margin-top:8px">Your password is locked on this phone so only your computer can open it — not the server, not anyone with this link.</div></div>
       <div class="card"><div class="title">Recent activity</div><div class="sub" style="white-space:pre-wrap;font-size:12px">${esc((S.log || []).slice(0, 12).join('\n'))}</div></div>`;
+    $('#addLogin').onclick = () => openLogin();
     $('#liveSw').onclick = async () => {
       if (!live && !confirm('Turn on real booking? The computer will make actual reservations.')) return;
       await saveWishes(S.wishes, { dryRun: live }); toast(live ? 'Test mode on' : 'Booking for real');
@@ -282,6 +284,40 @@ function openSheet(w) {
       closeSheet();
       await saveWishes(W);
     }
+  };
+  $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
+}
+// ---------- Life Time login (encrypted for the computer) ----------
+async function sealForComputer(obj) {
+  if (!S.pubkey) throw new Error('Your computer hasn’t connected yet. Try again in a minute.');
+  const der = Uint8Array.from(atob(S.pubkey), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('spki', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+  const data = new TextEncoder().encode(JSON.stringify(obj));
+  if (data.length > 190) throw new Error('That email or password is too long.');
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, data));
+  return btoa(String.fromCharCode(...ct));
+}
+function openLogin() {
+  const first = !(S.people || []).length;
+  $('#sheet').innerHTML = `<h2 style="margin-top:0">Life Time login</h2>
+    <div class="sub">The same email and password you use for the Life Time app. Add a new person, or enter an existing person's email to change their password.</div>
+    <label class="f">First name</label><input type="text" id="lgName" autocomplete="given-name" placeholder="Colton">
+    <label class="f">Email</label><input type="email" id="lgEmail" autocomplete="username" autocapitalize="off">
+    <label class="f">Password</label><input type="password" id="lgPw" autocomplete="current-password">
+    <label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:14px"><input type="checkbox" id="lgHolder" ${first ? 'checked' : ''}> Main account (books classes for the family)</label>
+    <button class="btn" id="lgSave">Send to my computer</button>
+    <button class="btn ghost" id="lgCancel">Cancel</button>`;
+  $('#lgCancel').onclick = closeSheet;
+  $('#lgSave').onclick = async () => {
+    const name = $('#lgName').value.trim(), email = $('#lgEmail').value.trim(), password = $('#lgPw').value;
+    if (!email.includes('@') || !password) return toast('Enter email and password');
+    try {
+      const blob = await sealForComputer({ name, email, password, holder: $('#lgHolder').checked });
+      await rpc('lb_put_login', { p_blob: blob });
+      $('#lgPw').value = '';
+      closeSheet();
+      toast('Sent — your computer checks it with Life Time in about a minute');
+    } catch (e) { toast(e.message); }
   };
   $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
 }
