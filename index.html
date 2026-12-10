@@ -25,7 +25,7 @@
   .dot { width:8px; height:8px; border-radius:50%; background:#777; }
   .dot.on { background:#4ade80; } .dot.off { background:#f87171; }
   nav { display:flex; margin-top:14px; border-bottom:1px solid #3a3a3a; }
-  nav button { flex:1; background:none; border:0; color:#aaa; font: 12px/1 inherit; letter-spacing:.14em; text-transform:uppercase; padding:10px 0 12px; border-bottom:2px solid transparent; }
+  nav button { flex:1; background:none; border:0; color:#aaa; font: 11px/1 inherit; letter-spacing:.08em; white-space:nowrap; text-transform:uppercase; padding:10px 0 12px; border-bottom:2px solid transparent; }
   nav button.on { color:#fff; border-bottom-color:var(--bronze); }
   main { padding:18px 16px calc(env(safe-area-inset-bottom) + 90px); max-width:640px; margin:0 auto; }
   h2 { font-weight:300; font-size:26px; margin:6px 4px 14px; }
@@ -71,7 +71,8 @@
   <div class="brand"><h1><b>Lifetime</b> Booker</h1><span id="mode" class="mode">Test mode</span></div>
   <div class="status"><span id="dot" class="dot"></span><span id="statusText">Connecting…</span></div>
   <nav>
-    <button data-tab="upcoming" class="on">Upcoming</button>
+    <button data-tab="booked" class="on">Booked</button>
+    <button data-tab="upcoming">To book</button>
     <button data-tab="wishes">Wish list</button>
     <button data-tab="history">History</button>
     <button data-tab="settings">More</button>
@@ -109,7 +110,7 @@ async function rpc(fn, args) {
   return t ? JSON.parse(t) : null;
 }
 
-let S = null, tab = 'upcoming';
+let S = null, tab = 'booked';
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); }
 
 async function load() {
@@ -141,9 +142,18 @@ function render() {
   header();
   const m = $('#main');
   $('#fab').style.display = tab === 'wishes' ? 'block' : 'none';
+  if (tab === 'booked') {
+    const B = S.booked || [];
+    m.innerHTML = `<h2>Booked</h2>` + (B.length ? B.map(b => `<div class="card ${b.kind}"><div class="top"><div>
+        <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
+        <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div></div>
+        <span class="tag booked">Booked</span></div></div>`).join('')
+      : `<div class="empty">Nothing booked yet.</div>`)
+      + `<div class="sub" style="margin-top:10px">Shows what this app booked. Classes you book yourself in the Life Time app are in Life Time’s app.</div>`;
+  }
   if (tab === 'upcoming') {
     const T = S.upcoming || [];
-    m.innerHTML = `<h2>Upcoming</h2>` + (T.length ? T.map(t => {
+    m.innerHTML = `<h2>To book</h2><div class="sub" style="margin:-4px 0 12px">Not booked yet — the computer grabs these the moment they open.</div>` + (T.length ? T.map(t => {
       const [title, ...rest] = t.label.split(' · ');
       return `<div class="card ${t.kind}"><div class="top"><div><div class="title">${esc(title)}</div>
         <div class="sub">${esc(rest.join(' · '))}</div><div class="sub">Opens ${fmtWhen(t.opensAt)}</div></div>
