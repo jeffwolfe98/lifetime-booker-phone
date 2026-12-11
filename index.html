@@ -24,8 +24,9 @@
     --fab:linear-gradient(135deg,#d4ae78,#a8865a); --fab-ink:#111; --live-bg:linear-gradient(135deg,#d4ae78,#a8865a); --live-ink:#111; --sheet:#1c1c20; } }
   * { box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.4 -apple-system, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
-  body.beast { background: linear-gradient(180deg, rgba(10,10,12,.78) 0%, rgba(10,10,12,.35) 38%, rgba(10,10,12,.55) 70%, rgba(10,10,12,.9) 100%), url(colton-bg.jpg) center 30%/cover fixed; color:#f2f2f2;
+  body.beast { background:transparent; color:#f2f2f2;
     --card:rgba(24,24,28,.72); --ink:#f2f2f2; --mute:#b0b0b6; --pill:rgba(34,34,38,.75); --pill-ink:#ccc; --pill-on:#f2f2f2; --pill-on-ink:#111; --accent:#d4ae78; --accent-ink:#d4ae78; --shadow:none; }
+  body.beast::before { content:''; position:fixed; inset:0; z-index:-1; pointer-events:none; background: linear-gradient(180deg, rgba(14,14,16,.75) 0%, rgba(14,14,16,.25) 28%, rgba(14,14,16,.35) 46%, rgba(14,14,16,.8) 58%, rgba(14,14,16,1) 66%), url(colton-bg.jpg) center top / auto 66vh no-repeat, #0e0e10; }
   body.beast .card { backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
   header { padding: calc(env(safe-area-inset-top) + 10px) 20px 4px; }
   .brand { display:flex; align-items:center; justify-content:space-between; }
