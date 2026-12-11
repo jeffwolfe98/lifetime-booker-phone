@@ -3,72 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0b">
+<meta name="theme-color" content="#f5f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Booker">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icon-seats.png">
 <title>Lifetime Booker</title>
 <style>
-  :root { --ink:#111; --mute:#777; --line:#e8e4de; --bg:#f4f2ef; --bronze:#a8865a; --bronze-dk:#7d6240; --ok:#2f7d4f; --bad:#b3261e; }
+  :root { color-scheme: light dark;
+    --bg:#f5f3ef; --card:#fff; --ink:#1a1a1a; --mute:#6b6b6b; --line:#e6e1da; --accent:#a8865a; --accent-ink:#8a6a40;
+    --pill:#fff; --pill-ink:#555; --pill-on:#1a1a1a; --pill-on-ink:#fff; --shadow:0 2px 10px rgba(0,0,0,.05);
+    --field:#fff; --field-line:#d8d2ca; --ok-bg:#e5f4ea; --ok:#1f7a3f; --bad-bg:#fdeceb; --bad:#b3261e; --chip-bg:#f1ede7;
+    --fab:#1a1a1a; --fab-ink:#fff; --live-bg:#1a1a1a; --live-ink:#e9d8bf; --sheet:#fff; }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg:#121214; --card:#1f1f23; --ink:#f2f2f2; --mute:#9a9aa0; --line:#2c2c31; --accent:#d4ae78; --accent-ink:#d4ae78;
+    --pill:#222226; --pill-ink:#b5b5ba; --pill-on:#f2f2f2; --pill-on-ink:#111; --shadow:none;
+    --field:#2a2a2f; --field-line:#3a3a40; --ok-bg:rgba(48,209,88,.15); --ok:#30d158; --bad-bg:rgba(255,69,58,.15); --bad:#ff6b61; --chip-bg:#2a2a2f;
+    --fab:linear-gradient(135deg,#d4ae78,#a8865a); --fab-ink:#111; --live-bg:linear-gradient(135deg,#d4ae78,#a8865a); --live-ink:#111; --sheet:#1c1c20; } }
   * { box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.45 -apple-system, "Helvetica Neue", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
-  header { position:sticky; top:0; z-index:10; padding: calc(env(safe-area-inset-top) + 14px) 20px 14px;
-    background: linear-gradient(180deg,#0b0b0b 0%,#0b0b0b 60%,#3a2c1c 100%); color:#fff; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.4 -apple-system, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  body.beast { background: linear-gradient(180deg, rgba(10,10,12,.78) 0%, rgba(10,10,12,.35) 38%, rgba(10,10,12,.55) 70%, rgba(10,10,12,.9) 100%), url(colton-bg.jpg) center 30%/cover fixed; color:#f2f2f2;
+    --card:rgba(24,24,28,.72); --ink:#f2f2f2; --mute:#b0b0b6; --pill:rgba(34,34,38,.75); --pill-ink:#ccc; --pill-on:#f2f2f2; --pill-on-ink:#111; --accent:#d4ae78; --accent-ink:#d4ae78; --shadow:none; }
+  body.beast .card { backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  header { padding: calc(env(safe-area-inset-top) + 10px) 20px 4px; }
   .brand { display:flex; align-items:center; justify-content:space-between; }
-  .brand h1 { margin:0; font-weight:300; font-size:19px; letter-spacing:.08em; text-transform:uppercase; }
-  .brand h1 b { font-weight:600; }
-  .mode { font-size:10px; letter-spacing:.14em; text-transform:uppercase; padding:5px 9px; border:1px solid var(--bronze); color:#e9d8bf; }
-  .mode.live { background:var(--bronze); color:#111; }
-  .status { margin-top:8px; font-size:12px; color:#c9b89f; display:flex; align-items:center; gap:7px; }
-  .dot { width:8px; height:8px; border-radius:50%; background:#777; }
-  .dot.on { background:#4ade80; } .dot.off { background:#f87171; }
-  nav { display:flex; margin-top:14px; border-bottom:1px solid #3a3a3a; }
-  nav button { flex:1; background:none; border:0; color:#aaa; font: 11px/1 inherit; letter-spacing:.08em; white-space:nowrap; text-transform:uppercase; padding:10px 0 12px; border-bottom:2px solid transparent; }
-  nav button.on { color:#fff; border-bottom-color:var(--bronze); }
-  main { padding:18px 16px calc(env(safe-area-inset-bottom) + 90px); max-width:640px; margin:0 auto; }
-  h2 { font-weight:300; font-size:26px; margin:6px 4px 14px; }
-  .card { background:#fff; padding:16px 18px; margin-bottom:10px; border-left:3px solid var(--ink); }
-  .card.class { border-left-color: var(--bronze); }
+  .brand h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.01em; } .brand h1 span { color:var(--accent); }
+  .mode { font-weight:600; font-size:11px; letter-spacing:.04em; padding:5px 11px; border-radius:999px; text-transform:uppercase; background:var(--chip-bg); color:var(--accent-ink); }
+  .mode.live { background:var(--live-bg); color:var(--live-ink); }
+  .status { margin-top:4px; font-size:13px; color:var(--mute); display:flex; align-items:center; gap:6px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#999; flex:none; } .dot.on { background:#34c759; } .dot.off { background:#ff453a; }
+  nav { display:flex; gap:8px; margin:14px -20px 0; padding:0 20px 4px; overflow-x:auto; scrollbar-width:none; }
+  nav::-webkit-scrollbar { display:none; }
+  nav button { flex:none; border:0; padding:9px 15px; border-radius:999px; background:var(--pill); color:var(--pill-ink); font-weight:500; font-size:14px; line-height:1; font-family:inherit; box-shadow:var(--shadow); }
+  nav button.on { background:var(--pill-on); color:var(--pill-on-ink); }
+  .people { display:flex; gap:14px; padding:12px 0 2px; }
+  .person { display:flex; flex-direction:column; align-items:center; gap:5px; font-size:12px; color:var(--mute); font-weight:500; background:none; border:0; padding:0; font-family:inherit; }
+  .av { width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:700; color:#fff; opacity:.4; }
+  .person.on { color:var(--ink); font-weight:600; } .person.on .av { opacity:1; box-shadow:0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+  body.beast .person.on .av { box-shadow:0 0 0 3px #111, 0 0 0 5px #d4ae78; }
+  main { padding:8px 16px calc(env(safe-area-inset-bottom) + 100px); max-width:640px; margin:0 auto; }
+  h2 { font-weight:700; font-size:30px; letter-spacing:-.02em; margin:10px 4px 12px; }
+  .card { background:var(--card); padding:16px 18px; margin-bottom:12px; border-radius:20px; box-shadow:var(--shadow); }
   .card .top { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
-  .title { font-weight:600; letter-spacing:.02em; }
+  .title { font-weight:600; font-size:16px; }
   .sub { color:var(--mute); font-size:14px; margin-top:3px; }
-  .tag { font-size:10px; letter-spacing:.14em; text-transform:uppercase; padding:4px 8px; background:#f1ede7; color:var(--bronze-dk); white-space:nowrap; }
-  .tag.booked, .tag.dry-run-ok, .tag.test-ok { background:#e3f1e8; color:var(--ok); }
-  .tag.missed { background:#fbe7e5; color:var(--bad); }
-  .tag.booking { background:var(--ink); color:#fff; }
-  .actions { margin-top:10px; display:flex; gap:16px; }
-  .link { background:none; border:0; padding:0; color:var(--bronze-dk); font-size:11px; letter-spacing:.14em; text-transform:uppercase; }
+  .tag { font-weight:600; font-size:11px; letter-spacing:.03em; padding:5px 10px; border-radius:999px; background:var(--chip-bg); color:var(--accent-ink); white-space:nowrap; text-transform:capitalize; }
+  .tag.booked, .tag.dry-run-ok, .tag.test-ok { background:var(--ok-bg); color:var(--ok); }
+  .tag.missed { background:var(--bad-bg); color:var(--bad); }
+  .tag.booking { background:var(--ink); color:var(--bg); }
+  .actions { margin-top:10px; display:flex; gap:18px; }
+  .link { background:none; border:0; padding:0; color:var(--accent-ink); font-weight:600; font-size:13px; font-family:inherit; }
   .empty { color:var(--mute); padding:30px 8px; text-align:center; }
-  .btn { display:block; width:100%; padding:15px; font: 13px/1 inherit; letter-spacing:.14em; text-transform:uppercase; border:1px solid var(--ink); background:var(--ink); color:#fff; margin-top:10px; }
-  .btn.ghost { background:#fff; color:var(--ink); }
-  .fab { position:fixed; right:18px; bottom: calc(env(safe-area-inset-bottom) + 18px); width:58px; height:58px; border-radius:50%; border:0; background:var(--ink); color:#fff; font-size:30px; line-height:58px; box-shadow:0 6px 20px rgba(0,0,0,.25); }
-  /* sheet */
+  .btn { display:block; width:100%; padding:15px; font-weight:600; font-size:15px; line-height:1; font-family:inherit; border:0; border-radius:14px; background:var(--pill-on); color:var(--pill-on-ink); margin-top:10px; }
+  .btn.ghost { background:var(--card); color:var(--ink); box-shadow:var(--shadow); }
+  .fab { position:fixed; right:20px; bottom: calc(env(safe-area-inset-bottom) + 20px); width:58px; height:58px; border-radius:50%; border:0; background:var(--fab); color:var(--fab-ink); font-size:30px; line-height:58px; box-shadow:0 8px 20px rgba(0,0,0,.25); display:none; }
   .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:20; display:none; }
-  .sheet { position:fixed; left:0; right:0; bottom:0; z-index:21; background:#fff; max-height:92vh; overflow:auto; padding:20px 18px calc(env(safe-area-inset-bottom) + 20px); transform:translateY(100%); transition:transform .25s cubic-bezier(.2,.7,.2,1); }
+  .sheet { position:fixed; left:0; right:0; bottom:0; z-index:21; background:var(--sheet); color:var(--ink); max-height:92vh; overflow:auto; padding:22px 18px calc(env(safe-area-inset-bottom) + 20px); border-radius:24px 24px 0 0; transform:translateY(100%); transition:transform .25s cubic-bezier(.2,.8,.2,1); }
   .sheet.open { transform:none; } .sheet-bg.open { display:block; }
-  .seg { display:flex; border:1px solid var(--ink); margin-bottom:16px; }
-  .seg button { flex:1; padding:11px; background:#fff; border:0; font: 12px/1 inherit; letter-spacing:.12em; text-transform:uppercase; }
-  .seg button.on { background:var(--ink); color:#fff; }
-  label.f { display:block; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--bronze-dk); margin:14px 0 6px; }
-  input[type=text], input[type=email], input[type=password], input[type=url], input[type=time], select { width:100%; font: 16px inherit; padding:12px; border:1px solid #cfcac3; background:#fff; border-radius:0; -webkit-appearance:none; }
+  .seg { display:flex; background:var(--chip-bg); border-radius:14px; padding:3px; margin-bottom:16px; }
+  .seg button { flex:1; padding:9px 4px; background:none; border:0; border-radius:11px; font-weight:500; font-size:14px; font-family:inherit; color:var(--mute); }
+  .seg button.on { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  label.f { display:block; font-size:13px; font-weight:600; color:var(--mute); margin:16px 0 6px; }
+  input[type=text], input[type=email], input[type=password], input[type=url], input[type=time], select { width:100%; font-size:16px; font-family:inherit; padding:12px 14px; border:1px solid var(--field-line); background:var(--field); color:var(--ink); border-radius:12px; -webkit-appearance:none; }
+  #pick { border-radius:12px !important; border:1px solid var(--field-line) !important; background:var(--field) !important; color:var(--ink); }
   .chips { display:flex; flex-wrap:wrap; gap:7px; }
-  .chip { padding:9px 13px; border:1px solid #cfcac3; background:#fff; font-size:14px; }
-  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .chip { font-family:inherit; padding:9px 14px; border:1px solid var(--field-line); background:var(--field); color:var(--ink); font-size:14px; border-radius:999px; }
+  .chip.on { background:var(--pill-on); color:var(--pill-on-ink); border-color:transparent; }
   .two { display:flex; gap:10px; } .two > * { flex:1; }
   .hint { font-size:13px; color:var(--mute); margin-top:6px; }
-  .toggle { display:flex; justify-content:space-between; align-items:center; padding:6px 0; }
-  .sw { width:50px; height:30px; border-radius:15px; background:#ccc; position:relative; border:0; }
-  .sw::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
-  .sw.on { background:var(--bronze); } .sw.on::after { left:23px; }
-  code { background:#f1ede7; padding:2px 6px; font-size:13px; word-break:break-all; }
-  .toast { position:fixed; left:50%; top: calc(env(safe-area-inset-top) + 12px); transform:translateX(-50%); background:#111; color:#fff; padding:10px 16px; font-size:14px; z-index:30; display:none; }
+  .toggle { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .sw { width:51px; height:31px; border-radius:16px; background:#bbb; position:relative; border:0; flex:none; }
+  .sw::after { content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .sw.on { background:#34c759; } .sw.on::after { left:22px; }
+  code { background:var(--chip-bg); padding:2px 6px; border-radius:6px; font-size:13px; word-break:break-all; }
+  .toast { position:fixed; left:50%; top: calc(env(safe-area-inset-top) + 12px); transform:translateX(-50%); background:#111; color:#fff; padding:10px 16px; border-radius:14px; font-size:14px; z-index:30; display:none; box-shadow:0 8px 24px rgba(0,0,0,.3); }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1><b>Lifetime</b> Booker</h1><span id="mode" class="mode">Test mode</span></div>
+  <div class="brand"><h1>Lifetime <span>Booker</span></h1><span id="mode" class="mode">Test mode</span></div>
   <div class="status"><span id="dot" class="dot"></span><span id="statusText">Connecting…</span></div>
   <nav>
     <button data-tab="booked" class="on">Booked</button>
@@ -77,6 +92,7 @@
     <button data-tab="history">History</button>
     <button data-tab="settings">More</button>
   </nav>
+  <div class="people" id="people"></div>
 </header>
 <main id="main"></main>
 <button class="fab" id="fab" aria-label="Add">+</button>
@@ -112,10 +128,24 @@ async function rpc(fn, args) {
 }
 
 let S = null, G = [], tab = 'booked';
+// ---------- who to show (each phone remembers its own choice) ----------
+let WHO = localStorage.getItem('lbWho') || '';
+const AV = ['#3a6ea5', '#c0587e', '#3f8f6b', '#c77d2e', '#7a5bb5', '#4a9bb0'];
+const first = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
+const peopleNames = () => { const p = CAT?.participants?.length ? CAT.participants : (S?.people || []).map(p => p.name.split(/\s+/)[0]); return [...new Set(p)]; };
+const hasName = text => !WHO || new RegExp('(^|[^a-z])' + WHO.toLowerCase().replace(/[^a-z' -]/g, '') + '([^a-z]|$)', 'i').test(String(text || ''));
+const inList = arr => !WHO || (arr || []).some(n => first(n) === WHO.toLowerCase());
+function renderPeople() {
+  const names = peopleNames();
+  if (WHO && !names.includes(WHO)) WHO = '';
+  document.body.classList.toggle('beast', WHO === 'Colton');
+  $('#people').innerHTML = names.length < 2 ? '' : [['', 'Everyone', 'All', '#8a8a8f'], ...names.map((n, i) => [n, n, n[0].toUpperCase(), AV[i % AV.length]])]
+    .map(([v, label, ini, c]) => `<button class="person ${WHO === v ? 'on' : ''}" data-who="${esc(v)}"><span class="av" style="background:${c}${v ? '' : ';font-size:14px'}">${esc(ini)}</span>${esc(label)}</button>`).join('');
+}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); }
 
 async function load() {
-  try { S = await rpc('lb_get', {}); try { G = (await rpc('lb_group_state', {})) || []; } catch {} render(); }
+  try { S = await rpc('lb_get', {}); try { G = (await rpc('lb_group_state', {})) || []; } catch {} if (!CAT) await loadCatalog(); render(); }
   catch (e) { $('#statusText').textContent = 'Can’t reach the server'; $('#dot').className = 'dot off'; }
 }
 
@@ -141,10 +171,11 @@ function wishText(w) {
 function render() {
   if (!S) return;
   header();
+  renderPeople();
   const m = $('#main');
   $('#fab').style.display = tab === 'wishes' ? 'block' : 'none';
   if (tab === 'booked') {
-    const B = S.booked || [];
+    const B = (S.booked || []).filter(b => inList(b.who));
     m.innerHTML = `<h2>Booked</h2>` + (B.length ? B.map(b => `<div class="card ${b.kind}"><div class="top"><div>
         <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
         <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div></div>
@@ -153,7 +184,7 @@ function render() {
       + `<div class="sub" style="margin-top:10px">Shows what this app booked. Classes you book yourself in the Life Time app are in Life Time’s app.</div>`;
   }
   if (tab === 'upcoming') {
-    const T = S.upcoming || [];
+    const T = (S.upcoming || []).filter(t => hasName(t.label));
     m.innerHTML = `<h2>To book</h2><div class="sub" style="margin:-4px 0 12px">Not booked yet — the computer grabs these the moment they open.</div>` + (T.length ? T.map(t => {
       const [title, ...rest] = t.label.split(' · ');
       return `<div class="card ${t.kind}"><div class="top"><div><div class="title">${esc(title)}</div>
@@ -164,7 +195,8 @@ function render() {
       + `<button class="btn ghost" data-cmd="scan">Check the schedule now</button>`;
   }
   if (tab === 'wishes') {
-    const W = S.wishes || [];
+    const mineW = w => !WHO || (w.type === 'class' ? inList(w.who) : first(personName(w.personId)) === WHO.toLowerCase() || hasName(personName(w.personId)));
+    const W = (S.wishes || []).filter(mineW);
     m.innerHTML = `<h2>Wish list</h2>` + (W.length ? W.map(w => { const x = wishText(w); return `
       <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div><div class="sub">${esc(x.s)}</div></div>
       ${w.paused ? '<span class="tag missed">Paused</span>' : ''}</div>
@@ -175,7 +207,7 @@ function render() {
         const others = (g.members || []).filter(x => x.hid !== g.me).map(x => x.label);
         return `<h2 style="font-size:20px;margin-top:22px">👥 ${esc(g.name)}</h2>
         <div class="sub" style="margin:-8px 4px 10px">With ${others.length ? esc(others.join(', ')) : '(waiting for the others to join)'} · each household books its own people, seated together.</div>`
-        + ((g.wishes || []).length ? g.wishes.map(w => `
+        + ((g.wishes || []).filter(w => !w.people?.length || inList(w.people)).length ? g.wishes.filter(w => !w.people?.length || inList(w.people)).map(w => `
         <div class="card class"><div class="top"><div><div class="title">${esc(w.names.join(' / '))}</div>
           <div class="sub">${w.instructors?.length ? 'with ' + esc(w.instructors.join(' / ')) + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day'} · for ${esc(w.people?.length ? w.people.join(' & ') : 'everyone')}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}</div></div>
           ${w.paused ? '<span class="tag missed">Paused</span>' : '<span class="tag">Group</span>'}</div>
@@ -185,7 +217,7 @@ function render() {
       }).join('');
   }
   if (tab === 'history') {
-    const H = S.history || [];
+    const H = (S.history || []).filter(h => hasName(h.detail));
     m.innerHTML = `<h2>History</h2>` + (H.length ? H.map(h => `<div class="card"><div class="top"><div><div class="sub">${fmtWhen(h.at)}</div>
       <div>${esc(h.detail)}</div></div><span class="tag ${esc(h.status)}">${esc(h.status)}</span></div></div>`).join('')
       : `<div class="empty">No bookings yet.</div>`);
@@ -256,7 +288,7 @@ function fromLink(url) {
 function openSheet(w, gid) {
   const isNew = !w;
   let group = gid || null;
-  w = w ? structuredClone(w) : { type: 'class', who: [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
+  w = w ? structuredClone(w) : { type: 'class', who: WHO ? [WHO] : [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
   if (group && !w.people?.length) w.people = (G.find(x => x.id === group)?.members || []).flatMap(m => m.people || []);
   const people = S.people || [];
   const forNames = () => (CAT?.participants?.length ? CAT.participants : people.map(p => p.name));
@@ -376,6 +408,10 @@ function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').clas
 $('#sheetBg').onclick = closeSheet;
 $('#fab').onclick = () => openSheet();
 
+$('#people').onclick = e => {
+  const b = e.target.closest('[data-who]'); if (!b) return;
+  WHO = b.dataset.who; localStorage.setItem('lbWho', WHO); render(); window.scrollTo(0, 0);
+};
 document.querySelector('nav').onclick = e => {
   if (!e.target.dataset.tab) return;
   tab = e.target.dataset.tab;
