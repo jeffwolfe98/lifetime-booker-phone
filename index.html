@@ -110,11 +110,11 @@ async function rpc(fn, args) {
   return t ? JSON.parse(t) : null;
 }
 
-let S = null, tab = 'booked';
+let S = null, G = [], tab = 'booked';
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); }
 
 async function load() {
-  try { S = await rpc('lb_get', {}); render(); }
+  try { S = await rpc('lb_get', {}); try { G = (await rpc('lb_group_state', {})) || []; } catch {} render(); }
   catch (e) { $('#statusText').textContent = 'Can’t reach the server'; $('#dot').className = 'dot off'; }
 }
 
@@ -169,7 +169,19 @@ function render() {
       ${w.paused ? '<span class="tag missed">Paused</span>' : ''}</div>
       <div class="actions"><button class="link" data-edit="${w.id}">Edit</button><button class="link" data-pause="${w.id}">${w.paused ? 'Resume' : 'Pause'}</button>
       <button class="link" data-del="${w.id}">Delete</button></div></div>`; }).join('')
-      : `<div class="empty">Tap + to add a class or court.</div>`);
+      : `<div class="empty">Tap + to add a class or court.</div>`)
+      + G.map(g => {
+        const others = (g.members || []).filter(x => x.hid !== g.me).map(x => x.label);
+        return `<h2 style="font-size:20px;margin-top:22px">👥 ${esc(g.name)}</h2>
+        <div class="sub" style="margin:-8px 4px 10px">Group classes book everyone: you${others.length ? ' + ' + esc(others.join(', ')) : ' (waiting for the others to join)'}, seated together.</div>`
+        + ((g.wishes || []).length ? g.wishes.map(w => `
+        <div class="card class"><div class="top"><div><div class="title">${esc(w.names.join(' / '))}</div>
+          <div class="sub">${w.instructors?.length ? 'with ' + esc(w.instructors.join(' / ')) + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day'}</div></div>
+          ${w.paused ? '<span class="tag missed">Paused</span>' : '<span class="tag">Group</span>'}</div>
+        <div class="actions"><button class="link" data-gedit="${g.id}|${w.id}">Edit</button><button class="link" data-gpause="${g.id}|${w.id}">${w.paused ? 'Resume' : 'Pause'}</button>
+        <button class="link" data-gdel="${g.id}|${w.id}">Delete</button></div></div>`).join('')
+        : '<div class="empty" style="padding:14px">No group classes yet. Tap + and choose Group class.</div>');
+      }).join('');
   }
   if (tab === 'history') {
     const H = S.history || [];
@@ -204,6 +216,12 @@ async function saveWishes(wishes, settings) {
   toast('Saved — the computer picks it up within a minute');
 }
 
+async function saveGroupWishes(gid, wishes) {
+  const g = G.find(x => x.id === gid); if (!g) return;
+  g.wishes = wishes; render();
+  await rpc('lb_group_put_wishes', { p_group: gid, p_wishes: wishes });
+  toast('Saved — every computer in the group picks it up within a minute');
+}
 // ---------- add / edit sheet ----------
 let CAT = null;
 async function loadCatalog() {
@@ -234,17 +252,22 @@ function fromLink(url) {
   let date = ''; try { date = (atob(id).match(/\d{4}-\d{2}-\d{2}/) || [])[0] || ''; } catch {}
   return { error: date ? `Couldn't find that class (${date}). Only the next 2 weeks are known — pick from the list instead.` : 'Couldn’t read that link.' };
 }
-function openSheet(w) {
+function openSheet(w, gid) {
   const isNew = !w;
+  let group = gid || null;
   w = w ? structuredClone(w) : { type: 'class', who: [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
   const people = S.people || [];
   const forNames = () => (CAT?.participants?.length ? CAT.participants : people.map(p => p.name));
   const draw = () => {
     const c = w.type === 'class';
+    const g = group && G.find(x => x.id === group);
     $('#sheet').innerHTML = `
-      ${isNew ? `<div class="seg"><button data-type="class" class="${c ? 'on' : ''}">Class</button><button data-type="court" class="${!c ? 'on' : ''}">Pickleball court</button></div>` : `<h2 style="margin-top:0">Edit</h2>`}
+      ${isNew ? `<div class="seg"><button data-type="class" class="${c && !g ? 'on' : ''}">Class</button>${G.length ? `<button data-type="group" class="${g ? 'on' : ''}">Group class</button>` : ''}<button data-type="court" class="${!c ? 'on' : ''}">Court</button></div>` : `<h2 style="margin-top:0">Edit${g ? ' group class' : ''}</h2>`}
+      ${g ? `
+        ${G.length > 1 ? `<label class="f">Group</label><div class="chips">${G.map(x => `<button class="chip ${x.id === group ? 'on' : ''}" data-group="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+        <div class="hint" style="margin-top:0">👥 Books everyone in <b>${esc(g.name)}</b> (${esc((g.members || []).map(m => m.label).join(', '))}), each on their own account, seated together.</div>` : ''}
       ${c ? `
-        <label class="f">For</label><div class="chips">${forNames().map(n => `<button class="chip ${w.who.includes(n) ? 'on' : ''}" data-who="${esc(n)}">${esc(n)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>
+        ${g ? '' : `<label class="f">For</label>`}${g ? '' : `<div class="chips">${forNames().map(n => `<button class="chip ${w.who.includes(n) ? 'on' : ''}" data-who="${esc(n)}">${esc(n)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>`}
         <label class="f">Pick from the schedule</label>${classPicker()}
         <label class="f">Class names</label><input type="text" id="names" value="${esc(w.names.join(', '))}" placeholder="LIFE BARRE, MB360">
         <div class="hint">As shown on the schedule. Comma between options; first = favorite.</div>
@@ -277,7 +300,8 @@ function openSheet(w) {
   $('#sheet').onclick = async e => {
     const d = e.target.dataset;
     if (e.target.id === 'lookLink') { const r = fromLink($('#classLink').value); return r.c ? useClass(r.c) : toast(r.error); }
-    if (d.type) { read(); w = d.type === 'class' ? { type:'class', who:[], names:[], instructors:[], days:w.days, from:'06:00', to:'10:00', perDay:1 }
+    if (d.group) { group = d.group; draw(); }
+    if (d.type) { read(); group = d.type === 'group' ? (group || G[0]?.id) : null; w = d.type !== 'court' ? { type:'class', who:[], names:[], instructors:[], days:w.days, from:'06:00', to:'10:00', perDay:1 }
                                                : { type:'court', personId: people.find(p => p.holder)?.id, days:w.days, times:[], duration:90 }; draw(); }
     if (d.who) { read(); w.who = w.who.includes(d.who) ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; draw(); }
     if (d.day) { read(); const i = Number(d.day); w.days = w.days.includes(i) ? w.days.filter(x => x !== i) : [...w.days, i].sort(); draw(); }
@@ -286,6 +310,14 @@ function openSheet(w) {
     if (e.target.id === 'cancelW') closeSheet();
     if (e.target.id === 'saveW') {
       read();
+      if (group) {
+        if (!w.names.length) return toast('Pick at least one class name');
+        const { who, ...gw } = w; if (!gw.id) gw.id = newId();
+        const gg = G.find(x => x.id === group), GW = (gg.wishes || []).filter(x => x.id !== gw.id);
+        const at = (gg.wishes || []).findIndex(x => x.id === gw.id);
+        if (at >= 0) GW.splice(at, 0, gw); else GW.push(gw);
+        closeSheet(); return saveGroupWishes(group, GW);
+      }
       if (w.type === 'class' && (!w.who.length || !w.names.length)) return toast('Pick who, and at least one class name');
       if (w.type === 'court' && (!w.personId || !w.times.length || w.times.some(t => !/^\d{2}:\d{2}$/.test(t)))) return toast('Pick a person and times like 08:00');
       if (!w.id) w.id = newId();
@@ -349,6 +381,14 @@ $('#main').onclick = async e => {
     toast(d.cmd ? 'Asked the computer to check' : 'Test started on the computer');
   }
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
+  const gref = d.gedit || d.gpause || d.gdel;
+  if (gref) {
+    const [gid, wid] = gref.split('|'), g = G.find(x => x.id === gid), gw = (g?.wishes || []).find(x => x.id === wid);
+    if (!gw) return;
+    if (d.gedit) openSheet({ who: [], ...gw }, gid);
+    if (d.gpause) await saveGroupWishes(gid, g.wishes.map(x => x.id === wid ? { ...x, paused: !x.paused } : x));
+    if (d.gdel && confirm('Delete this group class for everyone in the group?')) await saveGroupWishes(gid, g.wishes.filter(x => x.id !== wid));
+  }
   if (d.pause) await saveWishes(S.wishes.map(w => w.id === d.pause ? { ...w, paused: !w.paused } : w));
   if (d.del && confirm('Delete this wish?')) await saveWishes(S.wishes.filter(w => w.id !== d.del));
 };
