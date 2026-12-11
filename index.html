@@ -135,7 +135,7 @@ const personName = id => (S.people || []).find(p => p.id === id)?.name || '?';
 function wishText(w) {
   const days = w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
   if (w.type === 'class') return { t: w.names.join(' / '), s: `${w.instructors?.length ? 'with ' + w.instructors.join(' / ') + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${days} · for ${w.who.join(' & ')}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}` };
-  return { t: `Pickleball · ${w.duration} min`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}` };
+  return { t: `Pickleball · ${w.duration} min`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
 }
 
 function render() {
@@ -285,13 +285,15 @@ function openSheet(w, gid) {
         <label class="f">Days</label><div class="chips">${DAYS.map((d, i) => `<button class="chip ${w.days.includes(i) ? 'on' : ''}" data-day="${i}">${d}</button>`).join('')}</div>
         <label class="f">Start times, favorite first</label><input type="text" id="times" value="${esc((w.times || []).join(', '))}" placeholder="08:00, 08:30, 07:30">
         <div class="hint">24-hour times, e.g. 18:00 for 6 PM.</div>
+        <label class="f">Favorite courts (optional)</label><input type="text" id="favcourts" inputmode="numeric" value="${esc((w.courts || []).map(c => String(c).replace(/\D+/g, '')).join(', '))}" placeholder="3, 1">
+        <div class="hint">Court numbers, best first. It tries these first at each time; if none are free it takes any open court.</div>
         <label class="f">Length</label><div class="chips">${[90, 60].map(n => `<button class="chip ${w.duration === n ? 'on' : ''}" data-dur="${n}">${n} min</button>`).join('')}</div>`}
       <button class="btn" id="saveW">${isNew ? 'Add to wish list' : 'Save'}</button>
       <button class="btn ghost" id="cancelW">Cancel</button>`;
   };
   const read = () => {
     if (w.type === 'class') { w.names = list($('#names').value); w.instructors = list($('#instructors').value); w.spots = spotList($('#favspots').value); w.from = $('#from').value; w.to = $('#to').value; }
-    else w.times = list($('#times').value).map(t => t.padStart(5, '0'));
+    else { w.times = list($('#times').value).map(t => t.padStart(5, '0')); w.courts = spotList($('#favcourts').value).map(n => 'Court ' + n); }
   };
   draw();
   const useClass = c => {
