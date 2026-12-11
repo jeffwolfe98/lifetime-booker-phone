@@ -72,6 +72,11 @@
   .chips { display:flex; flex-wrap:wrap; gap:7px; }
   .chip { font-family:inherit; padding:9px 14px; border:1px solid var(--field-line); background:var(--field); color:var(--ink); font-size:14px; border-radius:999px; }
   .chip.on { background:var(--pill-on); color:var(--pill-on-ink); border-color:transparent; }
+  .pbody { max-height:46vh; overflow-y:auto; margin-top:8px; -webkit-overflow-scrolling:touch; }
+  .pgroup { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin:14px 4px 6px; }
+  .plist { background:var(--field); border:1px solid var(--field-line); border-radius:14px; overflow:hidden; }
+  .prow { display:flex; justify-content:space-between; gap:10px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--field-line); padding:12px 14px; font-size:15px; font-family:inherit; color:var(--ink); }
+  .prow:last-child { border-bottom:0; } .prow em { font-style:normal; white-space:nowrap; } .prow b { display:inline-block; width:38px; } .prow span { color:var(--mute); font-size:13px; white-space:nowrap; } .prow:active { background:var(--chip-bg); }
   .two { display:flex; gap:10px; } .two > * { flex:1; }
   .hint { font-size:13px; color:var(--mute); margin-top:6px; }
   .toggle { display:flex; justify-content:space-between; align-items:center; gap:12px; }
@@ -261,21 +266,49 @@ let CAT = null;
 async function loadCatalog() {
   if (CAT) return CAT;
   try { CAT = (await rpc('lb_get_catalog', {})) || {}; } catch { CAT = {}; }
-  CAT.classes = (CAT.classes || []).filter(c => c.title && !/pool|swim|lap|court|open gym/i.test(c.title + ' ' + (c.location || '')));
+  CAT.classes = (CAT.classes || []).filter(c => c.title && !/pool|swim|\blap\b|open gym/i.test(c.title + ' ' + (c.location || '')));
   return CAT;
 }
 const hhmm = m => { m = Math.max(0, Math.min(1439, m)); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-function classPicker() {
-  if (!CAT) return `<div class="hint">Loading the schedule…</div>`;
-  if (!CAT.classes.length) return `<div class="hint">The schedule shows up here after the computer finishes a scan.</div>`;
+// Two steps: pick the workout (by type or search), then the day & time.
+const CATS = [
+  ['Kids', /\(\d[^)]*(years|months)\)|infant|grown-up|parents night/i],
+  ['Pickleball', /pickleball/i],
+  ['Yoga', /yoga|vinyasa|hatha|\byin\b|\bflow\b/i],
+  ['Barre', /barre/i],
+  ['Pilates', /pilates/i],
+  ['Strength', /gtx|alpha|lift|strength|maxout|\bedg\b|\bpwr\b|shred|\bamp\b|mb360|sculpt|kettlebell|warrior|conditioning|total body|core/i],
+  ['Cardio & Dance', /cardio|burn|danze|dance|kickbox|step|cycle|ride|\brun\b|hiit|fight/i],
+];
+const catOf = t => (CATS.find(([, re]) => re.test(t)) || ['Other'])[0];
+const CAT_ORDER = ['Pickleball', 'Yoga', 'Barre', 'Pilates', 'Strength', 'Cardio & Dance', 'Other', 'Kids'];
+const pickPage = st => {
   const by = {};
   for (const c of CAT.classes) (by[c.title] = by[c.title] || []).push(c);
-  const titles = Object.keys(by).sort((a, b) => a.localeCompare(b));
-  return `<select id="pick" style="width:100%;padding:12px;font-size:16px;background:#fff;border:1px solid #ccc"><option value="">Pick a class…</option>${
-    titles.map(t => `<optgroup label="${esc(t)}">${by[t].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.start - b.start)
-      .map(c => `<option value="${CAT.classes.indexOf(c)}">${DAYS[c.day]} ${esc(c.time.split(' to ')[0])}${c.instructor ? ' · ' + esc(c.instructor) : ''}</option>`).join('')}</optgroup>`).join('')}</select>
-    <label class="f">Or paste a Life Time class link</label>
-    <div class="two"><input type="url" id="classLink" placeholder="https://my.lifetime.life/…eventId=…"><button class="btn" id="lookLink" style="margin:0">Use link</button></div>`;
+  if (st.title) {
+    const list = (by[st.title] || []).slice().sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.start - b.start);
+    return '<button class="link" data-pback="1" style="margin:2px 0 10px">‹ All workouts</button>'
+      + '<div class="title" style="margin-bottom:8px">' + esc(st.title) + '</div>'
+      + '<div class="hint" style="margin:0 0 8px">Tap a day & time:</div><div class="plist">'
+      + list.map(c => '<button class="prow" data-pidx="' + CAT.classes.indexOf(c) + '"><em><b>' + DAYS[c.day] + '</b>&nbsp; ' + fmt12(hhmm(c.start))
+        + '</em><span>' + esc(c.instructor || '') + '</span></button>').join('') + '</div>';
+  }
+  const q = st.q.trim().toLowerCase();
+  let titles = Object.keys(by).filter(t => q ? t.toLowerCase().includes(q) : (st.cat ? catOf(t) === st.cat : catOf(t) !== 'Kids'));
+  if (!titles.length) return '<div class="hint">No classes match.</div>';
+  const groups = {};
+  for (const t of titles) (groups[catOf(t)] = groups[catOf(t)] || []).push(t);
+  return CAT_ORDER.filter(g => groups[g]).map(g => '<div class="pgroup">' + g + '</div><div class="plist">'
+    + groups[g].sort((x, y) => x.localeCompare(y)).map(t => '<button class="prow" data-ptitle="' + esc(t) + '">' + esc(t) + '<span>' + by[t].length + '×</span></button>').join('') + '</div>').join('');
+};
+function classPicker(st) {
+  if (!CAT) return '<div class="hint">Loading the schedule…</div>';
+  if (!CAT.classes.length) return '<div class="hint">The schedule shows up here after the computer finishes a scan.</div>';
+  const present = new Set(CAT.classes.map(c => catOf(c.title)));
+  return (st.title ? '' : '<input type="text" id="pickQ" placeholder="Search classes (e.g. barre, open play)" value="' + esc(st.q) + '" autocomplete="off">'
+      + '<div class="chips" style="margin:10px 0 4px">' + ['', ...CAT_ORDER.filter(c => present.has(c))].map(c => '<button class="chip ' + (st.cat === c && !st.q ? 'on' : '') + '" data-pcat="' + esc(c) + '">' + (c || 'All') + '</button>').join('') + '</div>')
+    + '<div id="pickBody" class="pbody">' + pickPage(st) + '</div>'
+    + (st.title ? '' : '<label class="f">Or paste a Life Time class link</label><div class="two"><input type="url" id="classLink" placeholder="https://my.lifetime.life/…eventId=…"><button class="btn" id="lookLink" style="margin:0">Use link</button></div>');
 }
 function fromLink(url) {
   const m = String(url).match(/eventId=([A-Za-z0-9%=_-]+)/);
@@ -289,6 +322,7 @@ function fromLink(url) {
 function openSheet(w, gid) {
   const isNew = !w;
   let group = gid || null;
+  const PK = { q: '', cat: '', title: null };
   w = w ? structuredClone(w) : { type: 'class', who: WHO ? [WHO] : [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
   if (group && !w.people?.length) w.people = (G.find(x => x.id === group)?.members || []).flatMap(m => m.people || []);
   const people = S.people || [];
@@ -304,7 +338,7 @@ function openSheet(w, gid) {
         <div class="hint">Each household books its own people on its own account, seated together.</div>` : ''}
       ${c ? `
         ${g ? '' : `<label class="f">For</label>`}${g ? '' : `<div class="chips">${forNames().map(n => `<button class="chip ${w.who.includes(n) ? 'on' : ''}" data-who="${esc(n)}">${esc(n)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>`}
-        <label class="f">Pick from the schedule</label>${classPicker()}
+        <label class="f">Pick from the schedule</label>${classPicker(PK)}
         <label class="f">Class names</label><input type="text" id="names" value="${esc(w.names.join(', '))}" placeholder="LIFE BARRE, MB360">
         <div class="hint">As shown on the schedule. Comma between options; first = favorite.</div>
         <label class="f">Instructors (optional)</label><input type="text" id="instructors" value="${esc((w.instructors || []).join(', '))}" placeholder="Stacey, Morgan">
@@ -333,12 +367,19 @@ function openSheet(w, gid) {
     read();
     w.names = [c.title]; w.instructors = c.instructor ? [c.instructor] : [];
     w.days = [c.day]; w.from = hhmm(c.start - 15); w.to = hhmm(c.start + 15);
-    draw(); toast(`${c.title} · ${DAYS[c.day]} ${c.time.split(' to ')[0]}`);
+    draw(); toast(`${c.title} · ${DAYS[c.day]} ${fmt12(hhmm(c.start))}`);
   };
   if (!CAT) loadCatalog().then(() => { if ($('#sheet').classList.contains('open')) { read(); draw(); } });
-  $('#sheet').onchange = e => { if (e.target.id === 'pick' && e.target.value !== '') useClass(CAT.classes[Number(e.target.value)]); };
+  $('#sheet').oninput = e => { if (e.target.id === 'pickQ') { PK.q = e.target.value; $('#pickBody').innerHTML = pickPage(PK); document.querySelectorAll('[data-pcat]').forEach(b => b.classList.toggle('on', !PK.q && b.dataset.pcat === PK.cat)); } };
   $('#sheet').onclick = async e => {
     const d = e.target.dataset;
+    const pb = e.target.closest('[data-pcat],[data-ptitle],[data-pidx],[data-pback]');
+    if (pb) { const x = pb.dataset; read();
+      if (x.pcat !== undefined) { PK.cat = x.pcat; PK.q = ''; }
+      if (x.ptitle) PK.title = x.ptitle;
+      if (x.pback) PK.title = null;
+      if (x.pidx) { PK.title = null; return useClass(CAT.classes[Number(x.pidx)]); }
+      return draw(); }
     if (e.target.id === 'lookLink') { const r = fromLink($('#classLink').value); return r.c ? useClass(r.c) : toast(r.error); }
     if (d.group) { read(); group = d.group; w.people = []; draw(); }
     if (d.gp) { read(); const p = w.people || []; w.people = p.includes(d.gp) ? p.filter(x => x !== d.gp) : [...p, d.gp]; draw(); }
