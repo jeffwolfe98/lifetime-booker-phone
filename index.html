@@ -173,10 +173,10 @@ function render() {
       + G.map(g => {
         const others = (g.members || []).filter(x => x.hid !== g.me).map(x => x.label);
         return `<h2 style="font-size:20px;margin-top:22px">👥 ${esc(g.name)}</h2>
-        <div class="sub" style="margin:-8px 4px 10px">Group classes book everyone: you${others.length ? ' + ' + esc(others.join(', ')) : ' (waiting for the others to join)'}, seated together.</div>`
+        <div class="sub" style="margin:-8px 4px 10px">With ${others.length ? esc(others.join(', ')) : '(waiting for the others to join)'} · each household books its own people, seated together.</div>`
         + ((g.wishes || []).length ? g.wishes.map(w => `
         <div class="card class"><div class="top"><div><div class="title">${esc(w.names.join(' / '))}</div>
-          <div class="sub">${w.instructors?.length ? 'with ' + esc(w.instructors.join(' / ')) + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day'}</div></div>
+          <div class="sub">${w.instructors?.length ? 'with ' + esc(w.instructors.join(' / ')) + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day'} · for ${esc(w.people?.length ? w.people.join(' & ') : 'everyone')}</div></div>
           ${w.paused ? '<span class="tag missed">Paused</span>' : '<span class="tag">Group</span>'}</div>
         <div class="actions"><button class="link" data-gedit="${g.id}|${w.id}">Edit</button><button class="link" data-gpause="${g.id}|${w.id}">${w.paused ? 'Resume' : 'Pause'}</button>
         <button class="link" data-gdel="${g.id}|${w.id}">Delete</button></div></div>`).join('')
@@ -256,6 +256,7 @@ function openSheet(w, gid) {
   const isNew = !w;
   let group = gid || null;
   w = w ? structuredClone(w) : { type: 'class', who: [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
+  if (group && !w.people?.length) w.people = (G.find(x => x.id === group)?.members || []).flatMap(m => m.people || []);
   const people = S.people || [];
   const forNames = () => (CAT?.participants?.length ? CAT.participants : people.map(p => p.name));
   const draw = () => {
@@ -265,7 +266,8 @@ function openSheet(w, gid) {
       ${isNew ? `<div class="seg"><button data-type="class" class="${c && !g ? 'on' : ''}">Class</button>${G.length ? `<button data-type="group" class="${g ? 'on' : ''}">Group class</button>` : ''}<button data-type="court" class="${!c ? 'on' : ''}">Court</button></div>` : `<h2 style="margin-top:0">Edit${g ? ' group class' : ''}</h2>`}
       ${g ? `
         ${G.length > 1 ? `<label class="f">Group</label><div class="chips">${G.map(x => `<button class="chip ${x.id === group ? 'on' : ''}" data-group="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
-        <div class="hint" style="margin-top:0">👥 Books everyone in <b>${esc(g.name)}</b> (${esc((g.members || []).map(m => m.label).join(', '))}), each on their own account, seated together.</div>` : ''}
+        <label class="f">Who's going</label><div class="chips">${(g.members || []).flatMap(m => m.people || []).map(n => `<button class="chip ${(w.people || []).includes(n) ? 'on' : ''}" data-gp="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+        <div class="hint">Each household books its own people on its own account, seated together.</div>` : ''}
       ${c ? `
         ${g ? '' : `<label class="f">For</label>`}${g ? '' : `<div class="chips">${forNames().map(n => `<button class="chip ${w.who.includes(n) ? 'on' : ''}" data-who="${esc(n)}">${esc(n)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>`}
         <label class="f">Pick from the schedule</label>${classPicker()}
@@ -300,8 +302,9 @@ function openSheet(w, gid) {
   $('#sheet').onclick = async e => {
     const d = e.target.dataset;
     if (e.target.id === 'lookLink') { const r = fromLink($('#classLink').value); return r.c ? useClass(r.c) : toast(r.error); }
-    if (d.group) { group = d.group; draw(); }
-    if (d.type) { read(); group = d.type === 'group' ? (group || G[0]?.id) : null; w = d.type !== 'court' ? { type:'class', who:[], names:[], instructors:[], days:w.days, from:'06:00', to:'10:00', perDay:1 }
+    if (d.group) { read(); group = d.group; w.people = []; draw(); }
+    if (d.gp) { read(); const p = w.people || []; w.people = p.includes(d.gp) ? p.filter(x => x !== d.gp) : [...p, d.gp]; draw(); }
+    if (d.type) { read(); group = d.type === 'group' ? (group || G[0]?.id) : null; const gpAll = group ? (G.find(x => x.id === group)?.members || []).flatMap(m => m.people || []) : []; w = d.type !== 'court' ? { type:'class', who:[], people: gpAll, names:[], instructors:[], days:w.days, from:'06:00', to:'10:00', perDay:1 }
                                                : { type:'court', personId: people.find(p => p.holder)?.id, days:w.days, times:[], duration:90 }; draw(); }
     if (d.who) { read(); w.who = w.who.includes(d.who) ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; draw(); }
     if (d.day) { read(); const i = Number(d.day); w.days = w.days.includes(i) ? w.days.filter(x => x !== i) : [...w.days, i].sort(); draw(); }
@@ -311,6 +314,7 @@ function openSheet(w, gid) {
     if (e.target.id === 'saveW') {
       read();
       if (group) {
+        if (!w.people?.length) return toast('Pick who’s going');
         if (!w.names.length) return toast('Pick at least one class name');
         const { who, ...gw } = w; if (!gw.id) gw.id = newId();
         const gg = G.find(x => x.id === group), GW = (gg.wishes || []).filter(x => x.id !== gw.id);
