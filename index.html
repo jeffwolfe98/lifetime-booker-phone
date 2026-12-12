@@ -252,7 +252,7 @@ function render() {
   }
   if (tab === 'wishes') {
     const mineW = w => !WHO || (w.type === 'away' ? (!w.who?.length || inList(w.who)) : w.type === 'class' ? inList(w.who) : first(personName(w.personId)) === WHO.toLowerCase() || hasName(personName(w.personId)));
-    const W = (S.wishes || []).filter(mineW).sort((a, b) => (b.type === 'away') - (a.type === 'away'));
+    const W = (S.wishes || []).filter(w => w.type !== 'away').filter(mineW);
     const WW = wishWarnings(S.wishes || []);
     m.innerHTML = `<h2>Wish list</h2>` + (W.length ? W.map(w => { const x = wishText(w); return `
       <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div><div class="sub">${esc(x.s)}</div></div>
@@ -281,7 +281,12 @@ function render() {
   }
   if (tab === 'settings') {
     const live = S.settings?.dryRun === false;
+    const AW = (S.wishes || []).filter(w => w.type === 'away').sort((a, b) => a.from.localeCompare(b.from));
     m.innerHTML = `<h2>More</h2>
+      <div class="card"><div class="title">✈️ Vacation / away</div><div class="sub">Nothing books for these people from the day you leave through the day you're back. Classes after that still book, so they're ready when you return.</div>
+        ${AW.map(w => { const x = wishText(w); return `<div class="card" style="margin:10px 0 0;box-shadow:none;background:var(--field)"><div class="sub" style="margin:0">${esc(x.s)}</div>
+          <div class="actions"><button class="link" data-edit="${w.id}">Edit</button><button class="link" data-del="${w.id}">Delete</button></div></div>`; }).join('')}
+        <button class="btn" data-addaway="1" style="margin-top:12px">Add away dates</button></div>
       <div class="card"><div class="toggle"><div><div class="title">Book for real</div><div class="sub">Off = test mode: goes to “Finish”, then cancels.</div></div>
         <button class="sw ${live ? 'on' : ''}" id="liveSw"></button></div></div>
       <div class="card"><div class="title">Phone alerts</div><div class="sub">Install the free <b>ntfy</b> app, tap +, and subscribe to:</div>
@@ -370,11 +375,11 @@ function fromLink(url) {
   let date = ''; try { date = (atob(id).match(/\d{4}-\d{2}-\d{2}/) || [])[0] || ''; } catch {}
   return { error: date ? `Couldn't find that class (${date}). Only the next 2 weeks are known — pick from the list instead.` : 'Couldn’t read that link.' };
 }
-function openSheet(w, gid) {
+function openSheet(w, gid, away) {
   const isNew = !w;
   let group = gid || null;
   const PK = { q: '', cat: '', title: null };
-  w = w ? structuredClone(w) : { type: 'class', who: WHO ? [WHO] : [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
+  w = w ? structuredClone(w) : away ? { type: 'away', from: '', to: '', who: WHO ? [WHO] : [] } : { type: 'class', who: WHO ? [WHO] : [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
   if (group && !w.people?.length) w.people = (G.find(x => x.id === group)?.members || []).flatMap(m => m.people || []);
   const people = S.people || [];
   const forNames = () => (CAT?.participants?.length ? CAT.participants : people.map(p => p.name));
@@ -382,7 +387,7 @@ function openSheet(w, gid) {
     const c = w.type === 'class';
     const g = group && G.find(x => x.id === group);
     $('#sheet').innerHTML = `
-      ${isNew ? `<div class="seg"><button data-type="class" class="${c && !g ? 'on' : ''}">Class</button>${G.length ? `<button data-type="group" class="${g ? 'on' : ''}">Group class</button>` : ''}<button data-type="court" class="${w.type === 'court' ? 'on' : ''}">Court</button><button data-type="away" class="${w.type === 'away' ? 'on' : ''}">✈️ Away</button></div>` : `<h2 style="margin-top:0">Edit${g ? ' group class' : ''}</h2>`}
+      ${w.type === 'away' ? `<h2 style="margin-top:0">✈️ Away dates</h2>` : isNew ? `<div class="seg"><button data-type="class" class="${c && !g ? 'on' : ''}">Class</button>${G.length ? `<button data-type="group" class="${g ? 'on' : ''}">Group class</button>` : ''}<button data-type="court" class="${w.type === 'court' ? 'on' : ''}">Court</button></div>` : `<h2 style="margin-top:0">Edit${g ? ' group class' : ''}</h2>`}
       ${g ? `
         ${G.length > 1 ? `<label class="f">Group</label><div class="chips">${G.map(x => `<button class="chip ${x.id === group ? 'on' : ''}" data-group="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
         <label class="f">Who's going</label><div class="chips">${(g.members || []).flatMap(m => m.people || []).map(n => `<button class="chip ${(w.people || []).includes(n) ? 'on' : ''}" data-gp="${esc(n)}">${esc(n)}</button>`).join('')}</div>
@@ -411,7 +416,7 @@ function openSheet(w, gid) {
         <label class="f">Favorite courts (optional)</label><input type="text" id="favcourts" inputmode="numeric" value="${esc((w.courts || []).map(c => String(c).replace(/\D+/g, '')).join(', '))}" placeholder="3, 1">
         <div class="hint">Court numbers, best first. It tries these first at each time; if none are free it takes any open court.</div>
         <label class="f">Length</label><div class="chips">${[90, 60].map(n => `<button class="chip ${w.duration === n ? 'on' : ''}" data-dur="${n}">${n} min</button>`).join('')}</div>`}
-      <button class="btn" id="saveW">${isNew ? 'Add to wish list' : 'Save'}</button>
+      <button class="btn" id="saveW">${isNew && w.type !== 'away' ? 'Add to wish list' : 'Save'}</button>
       <button class="btn ghost" id="cancelW">Cancel</button>`;
   };
   const read = () => {
@@ -528,6 +533,7 @@ $('#main').onclick = async e => {
     toast(d.cmd ? 'Asked the computer to check' : 'Test started on the computer');
   }
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
+  if (d.addaway) openSheet(null, null, true);
   const gref = d.gedit || d.gpause || d.gdel;
   if (gref) {
     const [gid, wid] = gref.split('|'), g = G.find(x => x.id === gid), gw = (g?.wishes || []).find(x => x.id === wid);
@@ -537,7 +543,7 @@ $('#main').onclick = async e => {
     if (d.gdel && confirm('Delete this group class for everyone in the group?')) await saveGroupWishes(gid, g.wishes.filter(x => x.id !== wid));
   }
   if (d.pause) await saveWishes(S.wishes.map(w => w.id === d.pause ? { ...w, paused: !w.paused } : w));
-  if (d.del && confirm('Delete this wish?')) await saveWishes(S.wishes.filter(w => w.id !== d.del));
+  if (d.del && confirm(S.wishes.find(w => w.id === d.del)?.type === 'away' ? 'Delete these away dates?' : 'Delete this wish?')) await saveWishes(S.wishes.filter(w => w.id !== d.del));
 };
 
 if (!KEY) {
