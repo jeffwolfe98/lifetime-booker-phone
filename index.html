@@ -98,6 +98,7 @@
     <button data-tab="booked" class="on">Booked</button>
     <button data-tab="upcoming">To book</button>
     <button data-tab="wishes">Wish list</button>
+    <button data-tab="courts">Courts</button>
     <button data-tab="history">History</button>
     <button data-tab="settings">More</button>
   </nav>
@@ -124,7 +125,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261212131126';
+const BUILD = '20261212132658';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -185,7 +186,7 @@ const personName = id => (S.people || []).find(p => p.id === id)?.name || '?';
 const fmtD = d => new Date(d + 'T12:00').toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' });
 function wishText(w) {
   if (w.type === 'away') return { t: '✈️ Away', s: `${fmtD(w.from)} → ${fmtD(w.to)} · ${w.who?.length ? w.who.join(' & ') : 'everyone'} · no bookings these days` };
-  const days = w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
+  const days = w.dates?.length ? w.dates.map(fmtD).join(', ') : w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
   if (w.type === 'class') return { t: w.names.join(' / '), s: `${w.instructors?.length ? 'with ' + w.instructors.join(' / ') + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${days} · for ${w.who.join(' & ')}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}` };
   return { t: `Pickleball · ${w.duration} min`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
 }
@@ -234,6 +235,73 @@ function bookedWarnings(list) {
   return out;
 }
 const warnHtml = msgs => msgs?.length ? '<div class="warn">⚠️ ' + msgs.map(esc).join('<br>⚠️ ') + '</div>' : '';
+// ---------- court gaps: guess open court time from the pickleball program schedule ----------
+const COURTS = [1, 2, 3];
+const OPEN_MIN = 6 * 60, CLOSE_MIN = 22 * 60;          // assumed bookable hours
+let CDAYS = JSON.parse(localStorage.getItem('lbCourtDays') || '[5,6,0]');
+const courtsOf = loc => {
+  const n = String(loc || '').match(/court[^0-9]*(\d)(?:\s*(?:–|-|to)\s*(\d))?(?:\s*(?:and|&|,)\s*(\d))?/i);
+  if (!n) return COURTS.slice();
+  if (n[2]) { const out = []; for (let i = +n[1]; i <= +n[2]; i++) out.push(i); return out; }
+  return [n[1], n[3]].filter(Boolean).map(Number);
+};
+const endMin = c => { const m = String(c.time || '').split(' to ')[1]?.match(/(\d+):(\d+)\s*(AM|PM)/i); if (!m) return c.start + 90; return (+m[1] % 12) * 60 + +m[2] + (/pm/i.test(m[3]) ? 720 : 0); };
+const idDate = id => { try { return atob(id).split(':').pop(); } catch { return null; } };
+const ymdL = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function courtDays() {
+  const busy = {};                                    // date -> [{s,e,courts,title}]
+  for (const c of (CAT?.classes || [])) {
+    if (!/pickleball/i.test((c.location || '') + ' ' + c.title)) continue;
+    for (const id of c.ids || []) { const d = idDate(id); if (!d) continue; (busy[d] = busy[d] || []).push({ s: c.start, e: endMin(c), courts: courtsOf(c.location), title: c.title }); }
+  }
+  const out = [], now = new Date();
+  for (let i = 0; i < 15; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), date = ymdL(day);
+    if (!CDAYS.includes(day.getDay())) continue;
+    const posted = Object.keys(busy).length ? Object.keys(busy).sort().pop() : '';
+    let B = busy[date] || [], guessFrom = null;
+    if (!B.length && date > posted) {                  // schedule not posted yet: use the same weekday a week earlier
+      for (let k = 7; k <= 14 && !B.length; k += 7) { const p = ymdL(new Date(day.getFullYear(), day.getMonth(), day.getDate() - k)); if (busy[p]?.length) { B = busy[p]; guessFrom = p; } }
+    }
+    const segs = [];                                   // 15-min steps -> free courts
+    for (let t = OPEN_MIN; t < CLOSE_MIN; t += 15) {
+      const free = COURTS.filter(k => !B.some(b => b.courts.includes(k) && b.s < t + 15 && b.e > t)).join(',');
+      const last = segs[segs.length - 1];
+      if (last && last.free === free) last.e = t + 15; else segs.push({ s: t, e: t + 15, free });
+    }
+    const gaps = segs.filter(g => g.free && g.e - g.s >= 60).map(g => ({ ...g, courts: g.free.split(',').map(Number) }));
+    const opens = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 8, 9, 0);
+    const mine = (S.booked || []).filter(b => b.kind === 'court' && ymdL(new Date(b.start)) === date);
+    out.push({ date, day, gaps, programs: B.length, opens, mine, guessFrom });
+  }
+  return out;
+}
+const hm = m => fmt12(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+function renderCourts(m) {
+  if (!CAT) { m.innerHTML = '<h2>Courts</h2><div class="empty">Loading the schedule…</div>'; return; }
+  const D = courtDays();
+  m.innerHTML = '<h2>Courts</h2><div class="sub" style="margin:-6px 4px 12px">Likely open court time, worked out from the pickleball classes and open plays on the schedule. Tap a time to have the computer grab it the moment booking opens (9 AM, 8 days before).</div>'
+    + '<div class="chips" style="margin:0 0 12px">' + [5, 6, 0, 1, 2, 3, 4].map(i => '<button class="chip ' + (CDAYS.includes(i) ? 'on' : '') + '" data-cday="' + i + '">' + DAYS[i] + '</button>').join('') + '</div>'
+    + (D.length ? D.map(x => {
+      const open = x.opens <= new Date();
+      return '<div class="card"><div class="top"><div><div class="title">' + x.day.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) + '</div>'
+        + '<div class="sub">' + (open ? 'Booking is open now — these may already be taken' : 'Booking opens ' + x.opens.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', 9:00 AM') + '</div>'
+        + (x.mine.length ? '<div class="sub">✅ You have ' + x.mine.map(b => esc(b.title) + ' ' + new Date(b.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })).join(', ') + '</div>' : '')
+        + '</div></div>'
+        + (x.guessFrom ? '<div class="hint">Schedule not posted yet — based on ' + esc(fmtD(x.guessFrom)) + '’s programs (they usually repeat weekly).</div>' : x.programs ? '' : '<div class="hint">No pickleball programs on the schedule this day (holiday?) — check club hours.</div>')
+        + '<div class="plist" style="margin-top:10px">' + (x.gaps.length ? x.gaps.map(g => '<button class="prow" data-gap="' + x.date + '|' + g.s + '|' + g.e + '|' + g.free + '"><em><b style="width:auto">' + hm(g.s) + '–' + hm(g.e) + '</b></em><span>'
+          + (g.courts.length === COURTS.length ? 'all courts' : 'Court ' + g.courts.join(' & ')) + ' · ' + (g.e - g.s >= 90 ? (g.e - g.s) / 60 + ' hr' : '1 hr') + '</span></button>').join('')
+          : '<div class="prow" style="color:var(--mute)">No gaps of an hour or more.</div>') + '</div></div>';
+    }).join('') : '<div class="empty">Pick at least one day above.</div>')
+    + '<div class="sub" style="margin-top:10px">A guess: it assumes courts are bookable 6 AM–10 PM and that anything not on the class schedule is open. Other members can still book gaps first.</div>';
+}
+function gapWish(ref) {
+  const [date, s, e, free] = ref.split('|'); const S0 = +s, E0 = +e;
+  const dur = E0 - S0 >= 90 ? 90 : 60, times = [];
+  for (let t = S0; t + dur <= E0; t += 30) times.push(String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'));
+  const me = (S.people || []).find(p => WHO && first(p.name) === WHO.toLowerCase()) || (S.people || []).find(p => p.holder) || (S.people || [])[0];
+  openSheet({ type: 'court', personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times, duration: dur, courts: free.split(',').map(n => 'Court ' + n) });
+}
 function render() {
   if (!S) return;
   header();
@@ -284,6 +352,7 @@ function render() {
         : '<div class="empty" style="padding:14px">No group classes yet. Tap + and choose Group class.</div>');
       }).join('');
   }
+  if (tab === 'courts') renderCourts(m);
   if (tab === 'history') {
     const H = (S.history || []).filter(h => hasName(h.detail));
     m.innerHTML = `<h2>History</h2>` + (H.length ? H.map(h => `<div class="card"><div class="top"><div><div class="sub">${fmtWhen(h.at)}</div>
@@ -387,7 +456,7 @@ function fromLink(url) {
   return { error: date ? `Couldn't find that class (${date}). Only the next 2 weeks are known — pick from the list instead.` : 'Couldn’t read that link.' };
 }
 function openSheet(w, gid, away) {
-  const isNew = !w;
+  const isNew = !w || !w.id;
   let group = gid || null;
   const PK = { q: '', cat: '', title: null };
   w = w ? structuredClone(w) : away ? { type: 'away', from: '', to: '', who: WHO ? [WHO] : [] } : { type: 'class', who: WHO ? [WHO] : [], names: [], instructors: [], days: [1,2,3,4,5], from: '06:00', to: '10:00', perDay: 1 };
@@ -421,7 +490,7 @@ function openSheet(w, gid, away) {
       : `
         <label class="f">Book under</label><div class="chips">${people.map(p => `<button class="chip ${w.personId === p.id ? 'on' : ''}" data-person="${p.id}">${esc(p.name)}</button>`).join('')}</div>
         <div class="hint">Courts book under that person’s own Life Time login. One court per person per day.</div>
-        <label class="f">Days</label><div class="chips">${DAYS.map((d, i) => `<button class="chip ${w.days.includes(i) ? 'on' : ''}" data-day="${i}">${d}</button>`).join('')}</div>
+        ${w.dates?.length ? `<label class="f">Date</label><div class="chip on" style="display:inline-block">One time · ${w.dates.map(fmtD).join(', ')}</div>` : `<label class="f">Days</label><div class="chips">${DAYS.map((d, i) => `<button class="chip ${w.days.includes(i) ? 'on' : ''}" data-day="${i}">${d}</button>`).join('')}</div>`}
         <label class="f">Start times, favorite first</label><input type="text" id="times" value="${esc((w.times || []).join(', '))}" placeholder="08:00, 08:30, 07:30">
         <div class="hint">24-hour times, e.g. 18:00 for 6 PM.</div>
         <label class="f">Favorite courts (optional)</label><input type="text" id="favcourts" inputmode="numeric" value="${esc((w.courts || []).map(c => String(c).replace(/\D+/g, '')).join(', '))}" placeholder="3, 1">
@@ -545,6 +614,8 @@ $('#main').onclick = async e => {
   }
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
   if (d.addaway) openSheet(null, null, true);
+  const gapEl = e.target.closest('[data-gap]'); if (gapEl) return gapWish(gapEl.dataset.gap);
+  if (d.cday !== undefined) { const i = +d.cday; CDAYS = CDAYS.includes(i) ? CDAYS.filter(x => x !== i) : CDAYS.concat(i); localStorage.setItem('lbCourtDays', JSON.stringify(CDAYS)); render(); }
   const gref = d.gedit || d.gpause || d.gdel;
   if (gref) {
     const [gid, wid] = gref.split('|'), g = G.find(x => x.id === gid), gw = (g?.wishes || []).find(x => x.id === wid);
