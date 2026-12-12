@@ -54,6 +54,9 @@
   .tag.booked, .tag.dry-run-ok, .tag.test-ok { background:var(--ok-bg); color:var(--ok); }
   .tag.missed { background:var(--bad-bg); color:var(--bad); }
   .tag.booking { background:var(--ink); color:var(--bg); }
+  .warn { margin-top:8px; padding:8px 11px; border-radius:12px; background:rgba(245,166,35,.14); color:#b26a00; font-size:13px; line-height:1.35; }
+  @media (prefers-color-scheme: dark) { .warn { color:#ffc15e; } }
+  .tag.warnt { background:rgba(245,166,35,.18); color:#b26a00; }
   .actions { margin-top:10px; display:flex; gap:18px; }
   .link { background:none; border:0; padding:0; color:var(--accent-ink); font-weight:600; font-size:13px; font-family:inherit; }
   .empty { color:var(--mute); padding:30px 8px; text-align:center; }
@@ -176,6 +179,50 @@ function wishText(w) {
   return { t: `Pickleball · ${w.duration} min`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
 }
 
+// ---------- overlap warnings ----------
+const tmin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + m; };
+const normT = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const whoOf = w => w.type === 'class' ? (w.who || []).map(first) : w.type === 'court' ? [first(personName(w.personId))] : [];
+const shareDay = (a, b) => {
+  if (a.dates?.length && b.dates?.length) return a.dates.some(d => b.dates.includes(d));
+  const dayOf = d => new Date(d + 'T12:00').getDay();
+  const da = a.dates?.length ? a.dates.map(dayOf) : (a.days?.length ? a.days : [0,1,2,3,4,5,6]);
+  const db = b.dates?.length ? b.dates.map(dayOf) : (b.days?.length ? b.days : [0,1,2,3,4,5,6]);
+  return da.some(d => db.includes(d));
+};
+const wLabel = w => w.type === 'court' ? 'court ' + (w.times || []).map(fmt12).join('/') : (w.names || []).join(' / ') + ' ' + fmt12(w.from) + '–' + fmt12(w.to);
+function wishWarnings(list) {
+  const out = {};
+  const add = (w, msg) => (out[w.id] = out[w.id] || []).push(msg);
+  const L = list.filter(w => (w.type === 'class' || w.type === 'court') && !w.paused);
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const a = L[i], b = L[j];
+    if (!whoOf(a).some(n => whoOf(b).includes(n)) || !shareDay(a, b)) continue;
+    if (a.type === 'class' && b.type === 'class') {
+      const same = a.names.some(x => b.names.some(y => normT(x).includes(normT(y)) || normT(y).includes(normT(x))));
+      const overlap = tmin(a.from) <= tmin(b.to) && tmin(b.from) <= tmin(a.to);
+      if (same && overlap) { add(a, 'Repeats: ' + wLabel(b)); add(b, 'Repeats: ' + wLabel(a)); }
+      else if (overlap) { add(a, 'Same time as: ' + wLabel(b)); add(b, 'Same time as: ' + wLabel(a)); }
+    } else if (a.type === 'court' && b.type === 'court') {
+      add(a, 'Same day as another court wish (1 court per person per day)'); add(b, 'Same day as another court wish (1 court per person per day)');
+    } else {
+      const c = a.type === 'court' ? a : b, k = a.type === 'court' ? b : a;
+      const hit = (c.times || []).some(t => tmin(t) < tmin(k.to) + 60 && tmin(k.from) < tmin(t) + (c.duration || 90));
+      if (hit) { add(c, 'May clash with ' + wLabel(k)); add(k, 'May clash with ' + wLabel(c)); }
+    }
+  }
+  return out;
+}
+function bookedWarnings(list) {
+  const out = {};
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j];
+    if (!(a.who || []).map(first).some(n => (b.who || []).map(first).includes(n))) continue;
+    if (Math.abs(new Date(a.start) - new Date(b.start)) < 75 * 60000) { out[i] = 'Overlaps ' + b.title; out[j] = 'Overlaps ' + a.title; }
+  }
+  return out;
+}
+const warnHtml = msgs => msgs?.length ? '<div class="warn">⚠️ ' + msgs.map(esc).join('<br>⚠️ ') + '</div>' : '';
 function render() {
   if (!S) return;
   header();
@@ -184,10 +231,11 @@ function render() {
   $('#fab').style.display = tab === 'wishes' ? 'block' : 'none';
   if (tab === 'booked') {
     const B = (S.booked || []).filter(b => inList(b.who));
-    m.innerHTML = `<h2>Booked</h2>` + (B.length ? B.map(b => `<div class="card ${b.kind}"><div class="top"><div>
+    const BW = bookedWarnings(B);
+    m.innerHTML = `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => `<div class="card ${b.kind}"><div class="top"><div>
         <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
         <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div></div>
-        <span class="tag booked">Booked</span></div></div>`).join('')
+        <span class="tag ${BW[bi] ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : 'Booked'}</span></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}</div>`).join('')
       : `<div class="empty">Nothing booked yet.</div>`)
       + `<div class="sub" style="margin-top:10px">Shows what this app booked. Classes you book yourself in the Life Time app are in Life Time’s app.</div>`;
   }
@@ -205,9 +253,10 @@ function render() {
   if (tab === 'wishes') {
     const mineW = w => !WHO || (w.type === 'away' ? (!w.who?.length || inList(w.who)) : w.type === 'class' ? inList(w.who) : first(personName(w.personId)) === WHO.toLowerCase() || hasName(personName(w.personId)));
     const W = (S.wishes || []).filter(mineW).sort((a, b) => (b.type === 'away') - (a.type === 'away'));
+    const WW = wishWarnings(S.wishes || []);
     m.innerHTML = `<h2>Wish list</h2>` + (W.length ? W.map(w => { const x = wishText(w); return `
       <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div><div class="sub">${esc(x.s)}</div></div>
-      ${w.paused ? '<span class="tag missed">Paused</span>' : ''}</div>
+      ${w.paused ? '<span class="tag missed">Paused</span>' : WW[w.id] ? '<span class="tag warnt">⚠️ Overlap</span>' : ''}</div>${warnHtml(WW[w.id])}
       <div class="actions"><button class="link" data-edit="${w.id}">Edit</button><button class="link" data-pause="${w.id}">${w.paused ? 'Resume' : 'Pause'}</button>
       <button class="link" data-del="${w.id}">Delete</button></div></div>`; }).join('')
       : `<div class="empty">Tap + to add a class or court.</div>`)
@@ -418,6 +467,7 @@ function openSheet(w, gid) {
       if (!isNew) W.splice((S.wishes || []).findIndex(x => x.id === w.id), 0, w);
       closeSheet();
       await saveWishes(W);
+      const ww = wishWarnings(W)[w.id]; if (ww) setTimeout(() => toast('⚠️ ' + ww[0]), 2300);
     }
   };
   $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
