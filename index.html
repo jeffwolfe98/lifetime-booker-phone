@@ -67,7 +67,7 @@
   .seg button { flex:1; padding:9px 4px; background:none; border:0; border-radius:11px; font-weight:500; font-size:14px; font-family:inherit; color:var(--mute); }
   .seg button.on { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.12); }
   label.f { display:block; font-size:13px; font-weight:600; color:var(--mute); margin:16px 0 6px; }
-  input[type=text], input[type=email], input[type=password], input[type=url], input[type=time], select { width:100%; font-size:16px; font-family:inherit; padding:12px 14px; border:1px solid var(--field-line); background:var(--field); color:var(--ink); border-radius:12px; -webkit-appearance:none; }
+  input[type=text], input[type=email], input[type=password], input[type=url], input[type=time], input[type=date], select { width:100%; font-size:16px; font-family:inherit; padding:12px 14px; border:1px solid var(--field-line); background:var(--field); color:var(--ink); border-radius:12px; -webkit-appearance:none; }
   #pick { border-radius:12px !important; border:1px solid var(--field-line) !important; background:var(--field) !important; color:var(--ink); }
   .chips { display:flex; flex-wrap:wrap; gap:7px; }
   .chip { font-family:inherit; padding:9px 14px; border:1px solid var(--field-line); background:var(--field); color:var(--ink); font-size:14px; border-radius:999px; }
@@ -168,7 +168,9 @@ function header() {
 }
 
 const personName = id => (S.people || []).find(p => p.id === id)?.name || '?';
+const fmtD = d => new Date(d + 'T12:00').toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' });
 function wishText(w) {
+  if (w.type === 'away') return { t: '✈️ Away', s: `${fmtD(w.from)} → ${fmtD(w.to)} · ${w.who?.length ? w.who.join(' & ') : 'everyone'} · no bookings these days` };
   const days = w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
   if (w.type === 'class') return { t: w.names.join(' / '), s: `${w.instructors?.length ? 'with ' + w.instructors.join(' / ') + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${days} · for ${w.who.join(' & ')}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}` };
   return { t: `Pickleball · ${w.duration} min`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
@@ -201,8 +203,8 @@ function render() {
       + `<button class="btn ghost" data-cmd="scan">Check the schedule now</button>`;
   }
   if (tab === 'wishes') {
-    const mineW = w => !WHO || (w.type === 'class' ? inList(w.who) : first(personName(w.personId)) === WHO.toLowerCase() || hasName(personName(w.personId)));
-    const W = (S.wishes || []).filter(mineW);
+    const mineW = w => !WHO || (w.type === 'away' ? (!w.who?.length || inList(w.who)) : w.type === 'class' ? inList(w.who) : first(personName(w.personId)) === WHO.toLowerCase() || hasName(personName(w.personId)));
+    const W = (S.wishes || []).filter(mineW).sort((a, b) => (b.type === 'away') - (a.type === 'away'));
     m.innerHTML = `<h2>Wish list</h2>` + (W.length ? W.map(w => { const x = wishText(w); return `
       <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div><div class="sub">${esc(x.s)}</div></div>
       ${w.paused ? '<span class="tag missed">Paused</span>' : ''}</div>
@@ -331,12 +333,17 @@ function openSheet(w, gid) {
     const c = w.type === 'class';
     const g = group && G.find(x => x.id === group);
     $('#sheet').innerHTML = `
-      ${isNew ? `<div class="seg"><button data-type="class" class="${c && !g ? 'on' : ''}">Class</button>${G.length ? `<button data-type="group" class="${g ? 'on' : ''}">Group class</button>` : ''}<button data-type="court" class="${!c ? 'on' : ''}">Court</button></div>` : `<h2 style="margin-top:0">Edit${g ? ' group class' : ''}</h2>`}
+      ${isNew ? `<div class="seg"><button data-type="class" class="${c && !g ? 'on' : ''}">Class</button>${G.length ? `<button data-type="group" class="${g ? 'on' : ''}">Group class</button>` : ''}<button data-type="court" class="${w.type === 'court' ? 'on' : ''}">Court</button><button data-type="away" class="${w.type === 'away' ? 'on' : ''}">✈️ Away</button></div>` : `<h2 style="margin-top:0">Edit${g ? ' group class' : ''}</h2>`}
       ${g ? `
         ${G.length > 1 ? `<label class="f">Group</label><div class="chips">${G.map(x => `<button class="chip ${x.id === group ? 'on' : ''}" data-group="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
         <label class="f">Who's going</label><div class="chips">${(g.members || []).flatMap(m => m.people || []).map(n => `<button class="chip ${(w.people || []).includes(n) ? 'on' : ''}" data-gp="${esc(n)}">${esc(n)}</button>`).join('')}</div>
         <div class="hint">Each household books its own people on its own account, seated together.</div>` : ''}
-      ${c ? `
+      ${w.type === 'away' ? `
+        <div class="hint" style="margin-top:0">Going out of town? Nothing gets booked for these people from the day you leave through the day you get back. Classes after that still book as usual, so they're ready when you return.</div>
+        <div class="two"><div><label class="f">Leaving</label><input type="date" id="awFrom" value="${esc(w.from || '')}"></div><div><label class="f">Back</label><input type="date" id="awTo" value="${esc(w.to || '')}"></div></div>
+        <label class="f">Who's away</label><div class="chips">${forNames().map(n => `<button class="chip ${(w.who || []).includes(n) ? 'on' : ''}" data-who="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+        <div class="hint">Pick nobody = everyone is away.</div>`
+      : c ? `
         ${g ? '' : `<label class="f">For</label>`}${g ? '' : `<div class="chips">${forNames().map(n => `<button class="chip ${w.who.includes(n) ? 'on' : ''}" data-who="${esc(n)}">${esc(n)}</button>`).join('') || '<span class="hint">Add people on the computer first.</span>'}</div>`}
         <label class="f">Pick from the schedule</label>${classPicker(PK)}
         <label class="f">Class names</label><input type="text" id="names" value="${esc(w.names.join(', '))}" placeholder="LIFE BARRE, MB360">
@@ -359,6 +366,7 @@ function openSheet(w, gid) {
       <button class="btn ghost" id="cancelW">Cancel</button>`;
   };
   const read = () => {
+    if (w.type === 'away') { w.from = $('#awFrom').value; w.to = $('#awTo').value; return; }
     if (w.type === 'class') { w.names = list($('#names').value); w.instructors = list($('#instructors').value); w.spots = spotList($('#favspots').value); w.from = $('#from').value; w.to = $('#to').value; }
     else { w.times = list($('#times').value).map(t => t.padStart(5, '0')); w.courts = spotList($('#favcourts').value).map(n => 'Court ' + n); }
   };
@@ -383,6 +391,7 @@ function openSheet(w, gid) {
     if (e.target.id === 'lookLink') { const r = fromLink($('#classLink').value); return r.c ? useClass(r.c) : toast(r.error); }
     if (d.group) { read(); group = d.group; w.people = []; draw(); }
     if (d.gp) { read(); const p = w.people || []; w.people = p.includes(d.gp) ? p.filter(x => x !== d.gp) : [...p, d.gp]; draw(); }
+    if (d.type === 'away') { read(); group = null; w = { type: 'away', from: '', to: '', who: WHO ? [WHO] : [] }; return draw(); }
     if (d.type) { read(); group = d.type === 'group' ? (group || G[0]?.id) : null; const gpAll = group ? (G.find(x => x.id === group)?.members || []).flatMap(m => m.people || []) : []; w = d.type !== 'court' ? { type:'class', who:[], people: gpAll, names:[], instructors:[], days:w.days, from:'06:00', to:'10:00', perDay:1 }
                                                : { type:'court', personId: people.find(p => p.holder)?.id, days:w.days, times:[], duration:90 }; draw(); }
     if (d.who) { read(); w.who = w.who.includes(d.who) ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; draw(); }
@@ -402,6 +411,7 @@ function openSheet(w, gid) {
         closeSheet(); return saveGroupWishes(group, GW);
       }
       if (w.type === 'class' && (!w.who.length || !w.names.length)) return toast('Pick who, and at least one class name');
+      if (w.type === 'away' && (!w.from || !w.to || w.to < w.from)) return toast('Pick the day you leave and the day you’re back');
       if (w.type === 'court' && (!w.personId || !w.times.length || w.times.some(t => !/^\d{2}:\d{2}$/.test(t)))) return toast('Pick a person and times like 08:00');
       if (!w.id) w.id = newId();
       const W = (S.wishes || []).filter(x => x.id !== w.id).concat(isNew ? [w] : []);
