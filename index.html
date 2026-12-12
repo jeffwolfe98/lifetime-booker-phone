@@ -125,7 +125,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261212132658';
+const BUILD = '20261212133604';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -237,7 +237,7 @@ function bookedWarnings(list) {
 const warnHtml = msgs => msgs?.length ? '<div class="warn">⚠️ ' + msgs.map(esc).join('<br>⚠️ ') + '</div>' : '';
 // ---------- court gaps: guess open court time from the pickleball program schedule ----------
 const COURTS = [1, 2, 3];
-const OPEN_MIN = 6 * 60, CLOSE_MIN = 22 * 60;          // assumed bookable hours
+const courtHours = dow => (dow === 0 || dow === 6) ? [5 * 60, 22 * 60] : [4 * 60, 23 * 60 + 30]; // bookable hours seen on Life Time
 let CDAYS = JSON.parse(localStorage.getItem('lbCourtDays') || '[5,6,0]');
 const courtsOf = loc => {
   const n = String(loc || '').match(/court[^0-9]*(\d)(?:\s*(?:–|-|to)\s*(\d))?(?:\s*(?:and|&|,)\s*(\d))?/i);
@@ -264,6 +264,7 @@ function courtDays() {
       for (let k = 7; k <= 14 && !B.length; k += 7) { const p = ymdL(new Date(day.getFullYear(), day.getMonth(), day.getDate() - k)); if (busy[p]?.length) { B = busy[p]; guessFrom = p; } }
     }
     const segs = [];                                   // 15-min steps -> free courts
+    const [OPEN_MIN, CLOSE_MIN] = courtHours(day.getDay());
     for (let t = OPEN_MIN; t < CLOSE_MIN; t += 15) {
       const free = COURTS.filter(k => !B.some(b => b.courts.includes(k) && b.s < t + 15 && b.e > t)).join(',');
       const last = segs[segs.length - 1];
@@ -272,7 +273,9 @@ function courtDays() {
     const gaps = segs.filter(g => g.free && g.e - g.s >= 60).map(g => ({ ...g, courts: g.free.split(',').map(Number) }));
     const opens = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 8, 9, 0);
     const mine = (S.booked || []).filter(b => b.kind === 'court' && ymdL(new Date(b.start)) === date);
-    out.push({ date, day, gaps, programs: B.length, opens, mine, guessFrom });
+    const raw = S.open_courts?.days?.[date] || null, live = {};
+    if (raw) for (const x of raw) { const m = x.time.match(/(\d+):(\d+)\s*(AM|PM)/i); if (!m) continue; const t = (+m[1] % 12) * 60 + +m[2] + (/pm/i.test(m[3]) ? 720 : 0); (live[t] = live[t] || []).push(String(x.court).replace(/\D+/g, '')); }
+    out.push({ date, day, gaps, programs: B.length, opens, mine, guessFrom, live: raw ? live : null });
   }
   return out;
 }
@@ -280,7 +283,7 @@ const hm = m => fmt12(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String
 function renderCourts(m) {
   if (!CAT) { m.innerHTML = '<h2>Courts</h2><div class="empty">Loading the schedule…</div>'; return; }
   const D = courtDays();
-  m.innerHTML = '<h2>Courts</h2><div class="sub" style="margin:-6px 4px 12px">Likely open court time, worked out from the pickleball classes and open plays on the schedule. Tap a time to have the computer grab it the moment booking opens (9 AM, 8 days before).</div>'
+  m.innerHTML = '<h2>Courts</h2><div class="sub" style="margin:-6px 4px 12px">This week: the courts actually open right now (the computer checks every 30 min, 6 AM–10 PM). Further out: likely gaps between pickleball programs. Tap any time to have the computer book it.</div>'
     + '<div class="chips" style="margin:0 0 12px">' + [5, 6, 0, 1, 2, 3, 4].map(i => '<button class="chip ' + (CDAYS.includes(i) ? 'on' : '') + '" data-cday="' + i + '">' + DAYS[i] + '</button>').join('') + '</div>'
     + (D.length ? D.map(x => {
       const open = x.opens <= new Date();
@@ -288,12 +291,23 @@ function renderCourts(m) {
         + '<div class="sub">' + (open ? 'Booking is open now — these may already be taken' : 'Booking opens ' + x.opens.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', 9:00 AM') + '</div>'
         + (x.mine.length ? '<div class="sub">✅ You have ' + x.mine.map(b => esc(b.title) + ' ' + new Date(b.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })).join(', ') + '</div>' : '')
         + '</div></div>'
+        + (x.live ? (Object.keys(x.live).length
+            ? '<div class="pgroup" style="margin-top:12px">Open right now · checked ' + new Date(S.open_courts.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '</div><div class="plist">'
+              + Object.keys(x.live).map(Number).sort((a, b) => a - b).map(t => '<button class="prow" data-live="' + x.date + '|' + t + '|' + x.live[t].join(',') + '"><em><b style="width:auto">' + hm(t) + '</b></em><span>' + (x.live[t].length === COURTS.length ? 'all courts' : 'Court ' + x.live[t].join(' & ')) + '</span></button>').join('') + '</div>'
+            : '<div class="hint">Every court is taken right now. You’ll get an alert if one opens at a time on your court wish.</div>') : '')
         + (x.guessFrom ? '<div class="hint">Schedule not posted yet — based on ' + esc(fmtD(x.guessFrom)) + '’s programs (they usually repeat weekly).</div>' : x.programs ? '' : '<div class="hint">No pickleball programs on the schedule this day (holiday?) — check club hours.</div>')
-        + '<div class="plist" style="margin-top:10px">' + (x.gaps.length ? x.gaps.map(g => '<button class="prow" data-gap="' + x.date + '|' + g.s + '|' + g.e + '|' + g.free + '"><em><b style="width:auto">' + hm(g.s) + '–' + hm(g.e) + '</b></em><span>'
+        + (x.live ? '' : '<div class="plist" style="margin-top:10px">' + (x.gaps.length ? x.gaps.map(g => '<button class="prow" data-gap="' + x.date + '|' + g.s + '|' + g.e + '|' + g.free + '"><em><b style="width:auto">' + hm(g.s) + '–' + hm(g.e) + '</b></em><span>'
           + (g.courts.length === COURTS.length ? 'all courts' : 'Court ' + g.courts.join(' & ')) + ' · ' + (g.e - g.s >= 90 ? (g.e - g.s) / 60 + ' hr' : '1 hr') + '</span></button>').join('')
-          : '<div class="prow" style="color:var(--mute)">No gaps of an hour or more.</div>') + '</div></div>';
+          : '<div class="prow" style="color:var(--mute)">No gaps of an hour or more.</div>') + '</div>') + '</div>';
     }).join('') : '<div class="empty">Pick at least one day above.</div>')
-    + '<div class="sub" style="margin-top:10px">A guess: it assumes courts are bookable 6 AM–10 PM and that anything not on the class schedule is open. Other members can still book gaps first.</div>';
+    + '<div class="sub" style="margin-top:10px">Program gaps are a guess: courts book 4 AM–11:30 PM weekdays, 5 AM–10 PM weekends, and members grab gaps fast once booking opens.</div>';
+}
+function liveWish(ref) {
+  const [date, t, free] = ref.split('|'), T = +t, hh = String(Math.floor(T / 60)).padStart(2, '0') + ':' + String(T % 60).padStart(2, '0');
+  const next = courtDays().find(x => x.date === date)?.live?.[T + 30] || [];
+  const ninety = free.split(',').some(c => next.includes(c));
+  const me = (S.people || []).find(p => WHO && first(p.name) === WHO.toLowerCase()) || (S.people || []).find(p => p.holder) || (S.people || [])[0];
+  openSheet({ type: 'court', personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times: [hh], duration: ninety ? 90 : 60, courts: free.split(',').map(n => 'Court ' + n) });
 }
 function gapWish(ref) {
   const [date, s, e, free] = ref.split('|'); const S0 = +s, E0 = +e;
@@ -614,6 +628,7 @@ $('#main').onclick = async e => {
   }
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
   if (d.addaway) openSheet(null, null, true);
+  const liveEl = e.target.closest('[data-live]'); if (liveEl) return liveWish(liveEl.dataset.live);
   const gapEl = e.target.closest('[data-gap]'); if (gapEl) return gapWish(gapEl.dataset.gap);
   if (d.cday !== undefined) { const i = +d.cday; CDAYS = CDAYS.includes(i) ? CDAYS.filter(x => x !== i) : CDAYS.concat(i); localStorage.setItem('lbCourtDays', JSON.stringify(CDAYS)); render(); }
   const gref = d.gedit || d.gpause || d.gdel;
