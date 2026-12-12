@@ -124,6 +124,17 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
+const BUILD = '20261212131126';
+// Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
+(async () => { try {
+  const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
+  const m = h.match(/const BUILD = '([^']+)'/);
+  if (m && m[1] !== BUILD && sessionStorage.getItem('lbReloaded') !== m[1]) {
+    sessionStorage.setItem('lbReloaded', m[1]);
+    const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString());
+  }
+} catch {} })();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = h.match(/const BUILD = '([^']+)'/); if (m && m[1] !== BUILD && sessionStorage.getItem('lbReloaded') !== m[1]) { sessionStorage.setItem('lbReloaded', m[1]); const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString()); } }).catch(() => {}); });
 const urlKey = new URLSearchParams(location.search).get('k') || new URLSearchParams(location.hash.slice(1)).get('k');
 if (urlKey) { localStorage.setItem('lbKey', urlKey); history.replaceState(null, '', location.pathname + '?k=' + urlKey); }
 const KEY = localStorage.getItem('lbKey');
