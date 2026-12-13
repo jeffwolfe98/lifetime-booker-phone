@@ -25,7 +25,9 @@
   * { box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.4 -apple-system, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
   body.beast { background:transparent; color:#f2f2f2;
-    --card:rgba(24,24,28,.72); --ink:#f2f2f2; --mute:#b0b0b6; --pill:rgba(34,34,38,.75); --pill-ink:#ccc; --pill-on:#f2f2f2; --pill-on-ink:#111; --accent:#d4ae78; --accent-ink:#d4ae78; --shadow:none; }
+    --card:rgba(24,24,28,.72); --ink:#f2f2f2; --mute:#b0b0b6; --pill:rgba(34,34,38,.75); --pill-ink:#ccc; --pill-on:#f2f2f2; --pill-on-ink:#111; --accent:#d4ae78; --accent-ink:#d4ae78; --shadow:none; color-scheme:dark;
+    --line:#2c2c31; --field:#2a2a2f; --field-line:#3a3a40; --chip-bg:#2a2a2f; --sheet:#1c1c20; --ok-bg:rgba(48,209,88,.15); --ok:#30d158; --bad-bg:rgba(255,69,58,.15); --bad:#ff6b61;
+    --fab:linear-gradient(135deg,#d4ae78,#a8865a); --fab-ink:#111; --live-bg:linear-gradient(135deg,#d4ae78,#a8865a); --live-ink:#111; }
   body.beast::before { content:''; position:fixed; inset:0; z-index:-1; pointer-events:none; background: linear-gradient(180deg, rgba(14,14,16,.75) 0%, rgba(14,14,16,.25) 28%, rgba(14,14,16,.35) 46%, rgba(14,14,16,.8) 58%, rgba(14,14,16,1) 66%), url(colton-bg.jpg) center top / auto 66vh no-repeat, #0e0e10; }
   body.beast .card { backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
   header { padding: calc(env(safe-area-inset-top) + 34px) 20px 4px; }
@@ -125,7 +127,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261212133604';
+const BUILD = '20261213143107';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -188,7 +190,7 @@ function wishText(w) {
   if (w.type === 'away') return { t: '✈️ Away', s: `${fmtD(w.from)} → ${fmtD(w.to)} · ${w.who?.length ? w.who.join(' & ') : 'everyone'} · no bookings these days` };
   const days = w.dates?.length ? w.dates.map(fmtD).join(', ') : w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
   if (w.type === 'class') return { t: w.names.join(' / '), s: `${w.instructors?.length ? 'with ' + w.instructors.join(' / ') + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${days} · for ${w.who.join(' & ')}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}` };
-  return { t: `Pickleball · ${w.duration} min`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
+  return { t: `Pickleball · ${w.duration} min${w.once ? ' · one time' : ''}`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
 }
 
 // ---------- overlap warnings ----------
@@ -307,14 +309,14 @@ function liveWish(ref) {
   const next = courtDays().find(x => x.date === date)?.live?.[T + 30] || [];
   const ninety = free.split(',').some(c => next.includes(c));
   const me = (S.people || []).find(p => WHO && first(p.name) === WHO.toLowerCase()) || (S.people || []).find(p => p.holder) || (S.people || [])[0];
-  openSheet({ type: 'court', personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times: [hh], duration: ninety ? 90 : 60, courts: free.split(',').map(n => 'Court ' + n) });
+  openSheet({ type: 'court', pick: true, personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times: [hh], duration: ninety ? 90 : 60, courts: free.split(',').map(n => 'Court ' + n) });
 }
 function gapWish(ref) {
   const [date, s, e, free] = ref.split('|'); const S0 = +s, E0 = +e;
   const dur = E0 - S0 >= 90 ? 90 : 60, times = [];
   for (let t = S0; t + dur <= E0; t += 30) times.push(String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'));
   const me = (S.people || []).find(p => WHO && first(p.name) === WHO.toLowerCase()) || (S.people || []).find(p => p.holder) || (S.people || [])[0];
-  openSheet({ type: 'court', personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times, duration: dur, courts: free.split(',').map(n => 'Court ' + n) });
+  openSheet({ type: 'court', pick: true, personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times, duration: dur, courts: free.split(',').map(n => 'Court ' + n) });
 }
 function render() {
   if (!S) return;
@@ -510,7 +512,7 @@ function openSheet(w, gid, away) {
         <label class="f">Favorite courts (optional)</label><input type="text" id="favcourts" inputmode="numeric" value="${esc((w.courts || []).map(c => String(c).replace(/\D+/g, '')).join(', '))}" placeholder="3, 1">
         <div class="hint">Court numbers, best first. It tries these first at each time; if none are free it takes any open court.</div>
         <label class="f">Length</label><div class="chips">${[90, 60].map(n => `<button class="chip ${w.duration === n ? 'on' : ''}" data-dur="${n}">${n} min</button>`).join('')}</div>`}
-      <button class="btn" id="saveW">${isNew && w.type !== 'away' ? 'Add to wish list' : 'Save'}</button>
+      ${w.pick ? `<button class="btn" id="bookOnce">Book this one time</button><div class="hint" style="text-align:center;margin:-4px 0 10px">${new Date(w.dates[0] + 'T12:00') - Date.now() < 8 * 864e5 ? 'Books within a minute if it’s still open.' : 'Grabs it the moment booking opens.'}</div><button class="btn ghost" id="saveW">Add to wish list · every ${DAYS[w.days[0]]}</button>` : `<button class="btn" id="saveW">${isNew && w.type !== 'away' ? 'Add to wish list' : 'Save'}</button>`}
       <button class="btn ghost" id="cancelW">Cancel</button>`;
   };
   const read = () => {
@@ -547,8 +549,10 @@ function openSheet(w, gid, away) {
     if (d.person) { read(); w.personId = d.person; draw(); }
     if (d.dur) { read(); w.duration = Number(d.dur); draw(); }
     if (e.target.id === 'cancelW') closeSheet();
+    if (e.target.id === 'bookOnce') { w.once = true; e.target.id = 'saveW'; }
+    else if (e.target.id === 'saveW' && w.pick) { delete w.dates; delete w.once; }
     if (e.target.id === 'saveW') {
-      read();
+      read(); delete w.pick;
       if (group) {
         if (!w.people?.length) return toast('Pick who’s going');
         if (!w.names.length) return toast('Pick at least one class name');
