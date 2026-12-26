@@ -169,6 +169,47 @@ body.beast .whop, body.beast .invp, body.beast .tag, body.beast .link, body.beas
 .srow { border-top-color:var(--line); }
 code { background:var(--bg); box-shadow:var(--inS); }
 .empty { color:var(--mute); }
+
+/* ===== STATS ===== */
+.st-seg{display:flex;padding:5px;border-radius:999px;background:var(--bg);box-shadow:var(--in);margin:0 0 16px}
+.st-seg button{flex:1;border:0;background:none;padding:9px 0;border-radius:999px;font:700 13px/1 inherit;font-family:inherit;color:var(--mute)}
+.st-seg button.on{background:var(--gold);color:var(--on-ink);box-shadow:var(--onS)}
+.st-duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.st-duo .card{margin:0;text-align:center;padding:14px 8px}
+.st-gh{font-size:13px;font-weight:800}.st-gs{font-size:11px;color:var(--mute)}
+.st-ring{width:116px;height:116px;border-radius:50%;margin:8px auto 6px;position:relative;box-shadow:var(--in);display:flex;align-items:center;justify-content:center}
+.st-ring svg{position:absolute;inset:0}
+.st-ring .c{width:72px;height:72px;border-radius:50%;box-shadow:var(--upS);display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg)}
+.st-ring b{font-size:24px;line-height:1}.st-ring small{font-size:10px;color:var(--mute);font-weight:700}
+.st-done{font-size:11px;font-weight:800;color:var(--gold-ink,#a8865a);margin-top:2px}
+.st-done button{border:0;background:none;color:inherit;font:inherit;padding:0}
+.st-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.st-t{font-weight:800;font-size:15px}.st-m{font-size:12px;color:var(--mute)}
+.st-bars{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:12px;position:relative}
+.st-bw{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}
+.st-bt{width:100%;max-width:46px;border-radius:999px;box-shadow:var(--inS);flex:1;position:relative;overflow:hidden}
+.st-bf{position:absolute;left:3px;right:3px;bottom:3px;border-radius:999px;background:var(--gold);box-shadow:0 4px 10px var(--glow)}
+.st-bl{font-size:9.5px;color:var(--mute);font-weight:700;white-space:nowrap}
+.st-goal{position:absolute;left:0;right:0;border-top:2px dashed #b8955f;opacity:.7;pointer-events:none}
+.st-heat{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-top:12px}
+.st-hd{font-size:10px;color:var(--mute);text-align:center;font-weight:700}
+.st-dd{aspect-ratio:1;border-radius:10px;box-shadow:var(--inS);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--mute);font-weight:600}
+.st-dd.on{background:var(--gold);color:var(--on-ink);box-shadow:0 4px 10px var(--glow)}
+.st-dd.half{background:var(--gold);opacity:.55;color:var(--on-ink)}
+.st-dd.today{outline:2px solid #b8955f;outline-offset:1px}
+.st-dd.blank{box-shadow:none}
+.st-mnav{display:flex;gap:8px}.st-mnav button{width:32px;height:32px;border-radius:50%;border:0;background:var(--bg);box-shadow:var(--upS);color:var(--ink);font-size:16px}
+.st-hb{display:flex;align-items:center;gap:10px;margin-top:11px}.st-hb .n{width:104px;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-hb .tr{flex:1;height:14px;border-radius:999px;box-shadow:var(--inS);position:relative}.st-hb .f{position:absolute;left:2px;top:2px;bottom:2px;border-radius:999px;background:var(--gold)}.st-hb .v{width:22px;text-align:right;font-size:12.5px;font-weight:800}
+.st-streak{display:flex;align-items:center;gap:12px}.st-fl{width:54px;height:54px;flex:none;border-radius:50%;box-shadow:var(--in);display:flex;align-items:center;justify-content:center;font-size:24px}
+.st-gl{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(128,128,128,.14);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit;font-family:inherit}
+.st-mini{width:44px;height:44px;flex:none;position:relative}.st-mini svg{position:absolute;inset:0}.st-mini b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px}
+.st-add{border:0;background:none;color:#a8865a;font-weight:800;font-size:13px;font-family:inherit}
+body.dark .st-add,.dark .st-add{color:#d4ae78}
+.st-step{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:999px;box-shadow:var(--in)}
+.st-step button{width:46px;height:46px;border-radius:50%;border:0;background:var(--bg);box-shadow:var(--upS);font-size:22px;font-weight:700;color:#a8865a}
+.st-step b{font-size:26px}
+.st-empty{font-size:13px;color:var(--mute);text-align:center;padding:10px 0}
 </style>
 </head>
 <body>
@@ -180,6 +221,7 @@ code { background:var(--bg); box-shadow:var(--inS); }
     <button data-tab="upcoming">To book</button>
     <button data-tab="wishes">Wish list</button>
     <button data-tab="courts">Courts</button>
+    <button data-tab="stats">Stats</button>
     <button data-tab="history">History</button>
     <button data-tab="settings">More</button>
   </nav>
@@ -211,7 +253,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225213441';
+const BUILD = '20261225214212';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -537,7 +579,7 @@ function render() {
   }
   if (tab === 'wishes') {
     const mineW = w => !WHO || (w.type === 'away' ? (!w.who?.length || inList(w.who)) : w.type === 'class' ? inList(w.who) : first(personName(w.personId)) === WHO.toLowerCase() || hasName(personName(w.personId)));
-    const W = (S.wishes || []).filter(w => w.type !== 'away').filter(mineW);
+    const W = (S.wishes || []).filter(w => w.type !== 'away' && w.type !== 'goal').filter(mineW);
     const WW = wishWarnings(S.wishes || []);
     m.innerHTML = `<h2>Wish list</h2>` + (W.length ? W.map(w => { const x = wishText(w); return `
       <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div>${whoPills(whoOf(w).map(n => peopleNames().find(p => p.toLowerCase() === n) || n))}<div class="sub">${esc(x.s)}</div></div>
@@ -559,6 +601,7 @@ function render() {
       }).join('');
   }
   if (tab === 'courts') renderCourts(m);
+  if (tab === 'stats') renderStats(m);
   if (tab === 'history') {
     const H = (S.history || []).filter(h => hasName(h.detail));
     const pn = peopleNames(), f2f = Object.fromEntries((S.people || []).map(p => [p.name.toLowerCase(), first(p.name)]));
@@ -821,6 +864,117 @@ function openLogin() {
   };
   $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
 }
+
+// ===== STATS =====
+// Visits come from the computer (Life Time reservations + what the app booked). A visit = a day with a class or court.
+let ST_RANGE = +(localStorage.getItem('lbStRange') || 30), ST_MONTH = 0;
+const stGoals = () => (S.wishes || []).filter(w => w.type === 'goal');
+const stVisits = () => (S.stats?.visits || []);
+const stToday = () => clubYmd(new Date());
+function stCount(g, from, to) {
+  let v = stVisits().filter(x => x.date >= from && x.date <= to);
+  if (g.track === 'classes') v = v.filter(x => x.kind === 'class');
+  if (g.track === 'class') v = v.filter(x => x.kind === 'class' && lc(x.title).includes(lc(g.className)));
+  const who = (g.who || []).map(lc), key = x => g.track === 'visits' ? x.date : x.date + '|' + x.title;
+  if (g.together && who.length > 1) { const by = {}; for (const x of v) (by[key(x)] = by[key(x)] || new Set()).add(lc(x.who)); return Object.values(by).filter(st => who.every(n => st.has(n))).length; }
+  if (who.length) v = v.filter(x => who.includes(lc(x.who)));
+  return new Set(v.map(key)).size;
+}
+const stLabel = g => (g.track === 'class' ? (g.className || 'Class') : g.track === 'classes' ? 'Classes' : 'Gym visits') + ' · ' + (g.who?.length ? g.who.join(g.together ? ' + ' : ' & ') : 'Everyone');
+function stPeriod(per) { const t = stToday(); if (per === 'month') return [t.slice(0, 8) + '01', t]; const dow = new Date(t + 'T12:00Z').getUTCDay(); return [addYmd(t, -dow), t]; }
+const stMine = g => !WHO || !g.who?.length || g.who.map(lc).includes(lc(WHO));
+const stRing = (pct, size = 116, r = 49, w = 12) => { const C = 2 * Math.PI * r, id = 'g' + Math.random().toString(36).slice(2, 7);
+  return `<svg viewBox="0 0 ${size} ${size}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecc994"/><stop offset="1" stop-color="#a8865a"/></linearGradient></defs>${pct > 0 ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="url(#${id})" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(C * Math.min(pct, 1)).toFixed(1)} 999" transform="rotate(-90 ${size / 2} ${size / 2})" style="filter:drop-shadow(0 3px 6px rgba(201,164,111,.5))"/>` : ''}</svg>`; };
+function renderStats(m) {
+  const today = stToday(), from = addYmd(today, -(ST_RANGE - 1));
+  const me = WHO ? [WHO] : [];
+  const base = { who: me };
+  const goals = stGoals().filter(stMine);
+  const ringFor = (track, title) => {
+    const g = goals.find(x => x.track === track && !x.paused);
+    if (g) { const [a, b] = stPeriod(g.per), n = stCount(g, a, b);
+      return `<div class="card"><div class="st-gh">${title}</div><div class="st-gs">goal ${g.count} / ${g.per}</div><div class="st-ring">${stRing(n / g.count)}<div class="c"><b>${n}</b><small>of ${g.count}</small></div></div><div class="st-done">${n >= g.count ? '🎉 Goal hit' : (g.count - n) + ' to go this ' + g.per}</div></div>`; }
+    const n = stCount({ ...base, track }, from, today);
+    return `<div class="card"><div class="st-gh">${title}</div><div class="st-gs">last ${ST_RANGE} days</div><div class="st-ring">${stRing(0)}<div class="c"><b>${n}</b><small>${track === 'visits' ? 'visits' : 'classes'}</small></div></div><div class="st-done"><button data-stnew="${track}">+ Set a goal</button></div></div>`;
+  };
+  // weekly target for streak + goal line
+  const vg = goals.find(x => x.track === 'visits' && !x.paused);
+  const wkGoal = vg ? (vg.per === 'week' ? vg.count : Math.max(1, Math.round(vg.count / 4.3))) : 0;
+  const weekStart = ymd => addYmd(ymd, -new Date(ymd + 'T12:00Z').getUTCDay());
+  const wkCount = ws => stCount({ ...base, track: 'visits' }, ws, addYmd(ws, 6));
+  let streak = 0, ws = weekStart(today);
+  if (wkCount(ws) < (wkGoal || 1)) ws = addYmd(ws, -7); // this week still in progress
+  while (streak < 104 && wkCount(ws) >= (wkGoal || 1)) { streak++; ws = addYmd(ws, -7); }
+  // bars
+  let bars;
+  if (ST_RANGE === 7) bars = Array.from({ length: 7 }, (_, i) => { const d = addYmd(today, i - 6); return { v: stCount({ ...base, track: 'visits' }, d, d), l: i === 6 ? 'Today' : new Date(d + 'T12:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) }; });
+  else { const n = ST_RANGE === 30 ? 5 : 13, w0 = weekStart(today); bars = Array.from({ length: n }, (_, i) => { const s0 = addYmd(w0, (i - n + 1) * 7); return { v: wkCount(s0), l: i === n - 1 ? 'This wk' : (n > 6 && i % 2 ? '' : new Date(s0 + 'T12:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })) }; }); }
+  const line = ST_RANGE === 7 ? 0 : wkGoal;
+  const max = Math.max(ST_RANGE === 7 ? 1 : 4, line + 1, ...bars.map(b => b.v));
+  // month calendar
+  const t = new Date(today + 'T12:00Z'); const mStart = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + ST_MONTH, 1, 12));
+  const mY = mStart.toISOString().slice(0, 7), days = new Date(Date.UTC(mStart.getUTCFullYear(), mStart.getUTCMonth() + 1, 0)).getUTCDate();
+  const mv = stVisits().filter(x => x.date.startsWith(mY) && (!WHO || lc(x.who) === lc(WHO)));
+  const dayKind = d => { const xs = mv.filter(x => x.date === d); return !xs.length ? '' : xs.some(x => x.kind === 'class') ? 'on' : 'half'; };
+  const cells = Array(mStart.getUTCDay()).fill('<div class="st-dd blank"></div>').concat(Array.from({ length: days }, (_, i) => { const d = mY + '-' + String(i + 1).padStart(2, '0'); return `<div class="st-dd ${dayKind(d)} ${d === today ? 'today' : ''}">${i + 1}</div>`; }));
+  const mVisits = new Set(mv.map(x => x.date)).size, mClasses = new Set(mv.filter(x => x.kind === 'class').map(x => x.date + x.title)).size;
+  // by class
+  const by = {}; for (const x of stVisits().filter(x => x.date >= from && x.date <= today && (!WHO || lc(x.who) === lc(WHO)))) { const k = x.kind === 'court' ? 'Courts' : String(x.title).replace(/\s*[-–(].*$/, '').trim() || 'Class'; (by[k] = by[k] || new Set()).add(x.date + '|' + x.title); }
+  const byL = Object.entries(by).map(([k, v]) => [k, v.size]).sort((a, b) => b[1] - a[1]).slice(0, 6), byMax = Math.max(1, ...byL.map(x => x[1]));
+  const allGoals = stGoals().filter(stMine);
+  const empty = !stVisits().length;
+  m.innerHTML = `<h2>Stats</h2><div class="sub" style="margin:-4px 0 14px">${WHO ? esc(WHO) + ' · ' : ''}From your Life Time reservations and what the app booked</div>
+  <div class="st-seg">${[7, 30, 90].map(n => `<button data-strange="${n}" class="${ST_RANGE === n ? 'on' : ''}">${n} days</button>`).join('')}</div>
+  ${empty ? `<div class="card"><div class="st-empty">No visits yet — they'll show up here after your first classes and courts. The computer reads them from Life Time a few times a day.</div></div>` : ''}
+  <div class="st-duo">${ringFor('visits', 'Gym visits')}${ringFor('classes', 'Classes')}</div>
+  <div class="card"><div class="st-streak"><div class="st-fl">${streak ? '🔥' : '💤'}</div><div><div class="st-t">${streak ? streak + '-week streak' : 'No streak yet'}</div><div class="st-m">${streak ? `${wkGoal || 1}+ visit${(wkGoal || 1) > 1 ? 's' : ''} every week` : `Hit ${wkGoal || 1}+ visit${(wkGoal || 1) > 1 ? 's' : ''} in a week to start one`}</div></div></div></div>
+  <div class="card"><div class="st-row"><div class="st-t">${ST_RANGE === 7 ? 'Visits per day' : 'Visits per week'}</div><div class="st-m">${line ? 'goal ' + line + ' / wk' : ''}</div></div>
+   <div class="st-bars">${line ? `<div class="st-goal" style="bottom:calc(${line / max} * (100% - 22px) + 22px)"></div>` : ''}${bars.map(b => `<div class="st-bw"><div class="st-bt">${b.v ? `<div class="st-bf" style="height:calc(${b.v / max * 100}% - 6px)"></div>` : ''}</div><div class="st-bl">${b.l || '&nbsp;'}</div></div>`).join('')}</div></div>
+  <div class="card"><div class="st-row"><div><div class="st-t">${mStart.toLocaleDateString('en-US', { month: 'long', year: ST_MONTH ? 'numeric' : undefined, timeZone: 'UTC' })}</div><div class="st-m">${mVisits} visit${mVisits === 1 ? '' : 's'} · ${mClasses} class${mClasses === 1 ? '' : 'es'}</div></div>
+   <div class="st-mnav"><button data-stmonth="-1">‹</button><button data-stmonth="1" ${ST_MONTH >= 0 ? 'disabled style="opacity:.35"' : ''}>›</button></div></div>
+   <div class="st-heat">${'SMTWTFS'.split('').map(d => `<div class="st-hd">${d}</div>`).join('')}${cells.join('')}</div>
+   <div class="st-m" style="margin-top:10px">Gold = class · light gold = court only</div></div>
+  <div class="card"><div class="st-t">By class <span class="st-m" style="font-weight:500">· last ${ST_RANGE} days</span></div>${byL.length ? byL.map(([n, v]) => `<div class="st-hb"><div class="n">${esc(n)}</div><div class="tr"><div class="f" style="width:calc(${v / byMax * 100}% - 4px)"></div></div><div class="v">${v}</div></div>`).join('') : '<div class="st-empty">Nothing yet</div>'}</div>
+  <div class="card"><div class="st-row"><div class="st-t">Goals</div><button class="st-add" data-stnew="visits">+ New goal</button></div>
+   ${allGoals.length ? allGoals.map(g => { const [a, b] = stPeriod(g.per), n = stCount(g, a, b), p = n / g.count; return `<button class="st-gl" data-stedit="${g.id}"><div class="st-mini">${stRing(p, 44, 17, 6)}<b>${n}</b></div><div style="flex:1"><div class="st-t" style="font-size:13.5px">${esc(stLabel(g))}</div><div class="st-m">${g.count} / ${g.per}${g.paused ? ' · paused' : ''}</div></div><div class="st-m">${p >= 1 ? '🎉' : Math.round(p * 100) + '%'}</div></button>`; }).join('') : '<div class="st-empty">No goals yet. Set one for gym visits or classes, per week or month.</div>'}</div>`;
+}
+function openGoal(g) {
+  const isNew = !g || !g.id;
+  g = g?.id ? structuredClone(g) : { type: 'goal', track: g?.track || 'visits', who: WHO ? [WHO] : [], count: 3, per: 'week' };
+  const names = [...new Set(peopleNames().map(n => String(n).split(/\s+/)[0]))];
+  const draw = () => {
+    $('#sheet').innerHTML = `<h2 style="margin-top:0">${isNew ? 'New goal' : 'Edit goal'}</h2>
+    <label>Track</label><div class="chips">${[['visits', 'Gym visits'], ['classes', 'Classes'], ['class', 'A class…']].map(([v, l]) => `<button class="chip ${g.track === v ? 'on' : ''}" data-gtrack="${v}">${l}</button>`).join('')}</div>
+    ${g.track === 'class' ? `<label>Class name contains</label><input id="gclass" placeholder="e.g. Pickleball, Barre" value="${esc(g.className || '')}">` : ''}
+    <label>Who</label><div class="chips">${names.map(n => `<button class="chip ${g.who.map(lc).includes(lc(n)) ? 'on' : ''}" data-gwho="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    ${g.who.length > 1 ? `<div class="chips" style="margin-top:8px"><button class="chip ${g.together ? 'on' : ''}" data-gtog="1">Together only</button><span class="st-m" style="align-self:center">${g.together ? 'Counts only when you both go' : 'Counts either person'}</span></div>` : g.who.length ? '' : '<div class="st-m" style="margin-top:6px">No one picked = counts anyone</div>'}
+    <label>How many</label><div class="st-step"><button data-gstep="-1">–</button><b>${g.count}</b><button data-gstep="1">+</button></div>
+    <label>Per</label><div class="seg" style="margin:0"><button data-gper="week" class="${g.per === 'week' ? 'on' : ''}">Week</button><button data-gper="month" class="${g.per === 'month' ? 'on' : ''}">Month</button></div>
+    <div class="st-m" style="margin:12px 2px 0">You'll get a 🎉 alert when you hit it, and a nudge ${g.per === 'week' ? 'Thursday evening' : 'on the 22nd'} if you're behind.</div>
+    <button class="btn" id="gsave" style="margin-top:18px">Save goal</button>
+    ${isNew ? '' : `<div class="actions" style="justify-content:center;margin-top:10px"><button class="link" id="gpause">${g.paused ? 'Resume' : 'Pause'}</button><button class="link" id="gdel">Delete</button></div>`}`;
+  };
+  draw();
+  $('#sheet').onclick = async e => {
+    const d = e.target.closest('button')?.dataset || {};
+    if (g.track === 'class' && $('#gclass')) g.className = $('#gclass').value.trim();
+    if (d.gtrack) { g.track = d.gtrack; draw(); }
+    if (d.gwho) { const i = g.who.map(lc).indexOf(lc(d.gwho)); i >= 0 ? g.who.splice(i, 1) : g.who.push(d.gwho); if (g.who.length < 2) delete g.together; draw(); }
+    if (d.gtog) { g.together = !g.together; draw(); }
+    if (d.gstep) { g.count = Math.max(1, Math.min(60, g.count + +d.gstep)); draw(); }
+    if (d.gper) { g.per = d.gper; draw(); }
+    if (e.target.id === 'gsave') {
+      if (g.track === 'class' && !g.className) return toast('Type part of the class name');
+      if (!g.id) g.id = 'g' + Date.now().toString(36);
+      const W = (S.wishes || []).filter(x => x.id !== g.id).concat([g]);
+      closeSheet(); await saveWishes(W); toast('🎯 Goal saved');
+    }
+    if (e.target.id === 'gpause') { closeSheet(); await saveWishes(S.wishes.map(x => x.id === g.id ? { ...x, paused: !x.paused } : x)); }
+    if (e.target.id === 'gdel' && confirm('Delete this goal?')) { closeSheet(); await saveWishes(S.wishes.filter(x => x.id !== g.id)); toast('Goal deleted'); }
+  };
+  $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
+}
+
 function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); }
 $('#sheetBg').onclick = closeSheet;
 $('#fab').onclick = () => openSheet();
@@ -833,6 +987,7 @@ document.querySelector('nav').onclick = e => {
   if (!e.target.dataset.tab) return;
   tab = e.target.dataset.tab;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === e.target));
+  e.target.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
   render();
 };
 
@@ -842,6 +997,11 @@ $('#main').onclick = async e => {
     await rpc('lb_command', { p_cmd: d.cmd || 'test:' + d.test });
     toast(d.cmd ? 'Asked the computer to check' : 'Test started on the computer');
   }
+  { const sb = e.target.closest('[data-strange],[data-stmonth],[data-stnew],[data-stedit]')?.dataset;
+    if (sb?.strange) { ST_RANGE = +sb.strange; localStorage.setItem('lbStRange', ST_RANGE); render(); }
+    if (sb?.stmonth) { ST_MONTH = Math.min(0, ST_MONTH + +sb.stmonth); render(); }
+    if (sb?.stnew) openGoal({ track: sb.stnew });
+    if (sb?.stedit) openGoal(S.wishes.find(w => w.id === sb.stedit)); }
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
   if (d.addaway) openSheet(null, null, true);
   if (d.invite !== undefined) { const b = window._B[+d.invite]; const dt = new Date(b.start); return openInvite({ title: b.title, eventId: b.eventId, date: b.date || clubYmd(dt), time: b.time, start: b.start, startMin: clubMin(dt) }); }
