@@ -97,6 +97,10 @@
 .ctime{color:var(--ink,#1a1a1a)}
 .invps{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin-top:6px}
 .invp{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--pill);color:var(--mute);white-space:nowrap}
+.sentbox{margin:0 2px 14px}.slbl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:4px 4px 6px}
+.srow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);padding:5px 4px;border-top:1px solid var(--line)}.srow:first-of-type{border-top:0}
+.srow>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .x{border:0;background:none;color:var(--mute);font-size:13px;padding:2px 6px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -139,7 +143,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225202454';
+const BUILD = '20261225202919';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -355,7 +359,7 @@ function sentFor(item) {
   return out.length ? '<div class="invps">' + out.join('') + '</div>' : '';
 }
 function invitesHtml(incomingOnly) {
-  const mine = peopleNames().map(lc), rows = [];
+  const mine = peopleNames().map(lc), rows = [], sent = [];
   for (const g of G) for (const inv of g.invites || []) {
     const d = inv.data || {}; if (d.start && new Date(d.start) < Date.now()) continue;
     if (inv.from !== g.me) {
@@ -367,12 +371,13 @@ function invitesHtml(incomingOnly) {
         + '<div class="actions">' + open.map(n => '<button class="link" data-join="' + g.id + '|' + inv.id + '|' + esc(n) + '">Join' + (open.length > 1 ? ' (' + esc(n) + ')' : '') + '</button>').join('')
         + '<button class="link" data-decline="' + g.id + '|' + inv.id + '|' + esc(open.join(',')) + '">No thanks</button></div></div>');
     } else if (!incomingOnly) {
-      const st = inviteLines(g, inv);
-      rows.push('<div class="card"><div class="title">📨 You invited ' + esc((d.to || []).join(' & ')) + '</div><div class="sub">' + esc(d.title) + ' · ' + esc(whenTxt(d)) + '</div><div class="sub">' + st.join('<br>') + '</div>'
-        + '<div class="actions"><button class="link" data-uninvite="' + g.id + '|' + inv.id + '">Cancel invite</button></div></div>');
+      const short = String(d.title || '').replace(/^Pickleball\s+/i, '').replace(/:\s*DUPR.*$/i, '');
+      sent.push('<div class="srow"><span>📨 ' + esc(short) + ' · ' + esc(whenTxt(d)) + '</span>' + sentFor(d).replace('class="invps"', 'class="invps" style="margin:0"').replace(/📨 /g, '')
+        + '<button class="x" title="Cancel invite" data-uninvite="' + g.id + '|' + inv.id + '">✕</button></div>');
     }
   }
-  return rows.length ? '<h2 style="font-size:20px;margin:6px 4px 10px">Invites</h2>' + rows.join('') : '';
+  return (rows.length ? '<h2 style="font-size:20px;margin:6px 4px 10px">Invites</h2>' + rows.join('') : '')
+    + (sent.length ? '<div class="sentbox"><div class="slbl">Invites you sent</div>' + sent.join('') + '</div>' : '');
 }
 function openInvite(d) {
   const ppl = otherPeople();
