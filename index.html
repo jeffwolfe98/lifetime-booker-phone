@@ -127,7 +127,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261213143107';
+const BUILD = '20261225195704';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -318,6 +318,72 @@ function gapWish(ref) {
   const me = (S.people || []).find(p => WHO && first(p.name) === WHO.toLowerCase()) || (S.people || []).find(p => p.holder) || (S.people || [])[0];
   openSheet({ type: 'court', pick: true, personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times, duration: dur, courts: free.split(',').map(n => 'Court ' + n) });
 }
+// ---------- group: who's going, waitlists, invites ----------
+const lc = x => String(x || '').toLowerCase();
+const sameStart = (a, b) => a && b && Math.abs(new Date(a) - new Date(b)) < 90000;
+const myShare = () => { for (const g of G) { const sh = (g.shares || []).find(x => x.hid === g.me); if (sh) return sh.items || []; } return []; };
+const othersOn = r => { const out = []; for (const g of G) for (const sh of g.shares || []) { if (sh.hid === g.me) continue; for (const x of sh.items || []) if ((r.eventId && x.eventId === r.eventId) || (!r.eventId && x.title === r.title && sameStart(x.start, r.start))) out.push(x); } return out; };
+const statusTxt = x => x.status === 'waitlist' ? 'waitlist' + (x.pos ? ' #' + x.pos : '') : 'signed up';
+const otherPeople = () => { const out = []; for (const g of G) for (const m of g.members || []) if (m.hid !== g.me) for (const p of m.people || []) out.push({ name: p, gid: g.id, label: m.label }); return out; };
+const whenTxt = d => { const dt = d.start ? new Date(d.start) : new Date(d.date + 'T12:00'); return dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + (d.time ? ' · ' + String(d.time).split(' to ')[0] : (d.start ? ' · ' + dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')); };
+function invitesHtml() {
+  const mine = peopleNames().map(lc), rows = [];
+  for (const g of G) for (const inv of g.invites || []) {
+    const d = inv.data || {}; if (d.start && new Date(d.start) < Date.now()) continue;
+    if (inv.from !== g.me) {
+      const to = (d.to || []).filter(n => mine.includes(lc(n)) && inList([n]));
+      const open = to.filter(n => !(inv.answers || {})[n]);
+      if (!open.length) continue;
+      rows.push('<div class="card"><div class="title">👋 ' + esc(d.fromName || 'Someone') + ' invited ' + esc(open.join(' & ')) + '</div><div class="sub">' + esc(d.title) + ' · ' + esc(whenTxt(d)) + '</div>'
+        + '<div class="sub">' + othersOn(d).map(x => esc(x.who.join(' & ')) + ': ' + statusTxt(x)).join(' · ') + '</div>'
+        + '<div class="actions">' + open.map(n => '<button class="link" data-join="' + g.id + '|' + inv.id + '|' + esc(n) + '">Join' + (open.length > 1 ? ' (' + esc(n) + ')' : '') + '</button>').join('')
+        + '<button class="link" data-decline="' + g.id + '|' + inv.id + '|' + esc(open.join(',')) + '">No thanks</button></div></div>');
+    } else {
+      const on = othersOn(d);
+      const st = (d.to || []).map(n => { const a = (inv.answers || {})[n], x = on.find(o => o.who.map(lc).includes(lc(n)));
+        return esc(n) + ': ' + (x ? (x.status === 'waitlist' ? '⏳ ' : '✅ ') + statusTxt(x) : a === 'yes' ? '👍 joining (booking…)' : a === 'no' ? "❌ can't make it" : '… no answer yet'); });
+      rows.push('<div class="card"><div class="title">📨 You invited ' + esc((d.to || []).join(' & ')) + '</div><div class="sub">' + esc(d.title) + ' · ' + esc(whenTxt(d)) + '</div><div class="sub">' + st.join('<br>') + '</div>'
+        + '<div class="actions"><button class="link" data-uninvite="' + g.id + '|' + inv.id + '">Cancel invite</button></div></div>');
+    }
+  }
+  return rows.length ? '<h2 style="font-size:20px;margin:6px 4px 10px">Invites</h2>' + rows.join('') : '';
+}
+function openInvite(d) {
+  const ppl = otherPeople();
+  if (!ppl.length) return toast('Join a group with Colton & Lauren first (More tab on the computer)');
+  const pick = new Set();
+  const draw = () => {
+    $('#sheet').innerHTML = '<h2 style="margin-top:0">Invite to class</h2><div class="sub">' + esc(d.title) + ' · ' + esc(whenTxt(d)) + '</div>'
+      + '<label class="f">Who</label><div class="chips">' + ppl.map(p => '<button class="chip ' + (pick.has(p.name) ? 'on' : '') + '" data-ip="' + esc(p.name) + '">' + esc(p.name) + '</button>').join('') + '</div>'
+      + '<div class="hint">They get a phone alert. Tapping Join has their computer book them (it books right away if the class is already open).</div>'
+      + '<button class="btn" id="invSend">Send invite</button><button class="btn ghost" id="invCancel">Cancel</button>';
+  };
+  draw();
+  $('#sheet').onclick = async e => {
+    const ip = e.target.dataset.ip; if (ip) { pick.has(ip) ? pick.delete(ip) : pick.add(ip); return draw(); }
+    if (e.target.id === 'invCancel') return closeSheet();
+    if (e.target.id === 'invSend') {
+      if (!pick.size) return toast('Pick who to invite');
+      const gid = ppl.find(p => pick.has(p.name)).gid;
+      const data = { title: d.title, eventId: d.eventId || null, date: d.date, time: d.time || '', start: d.start, startMin: d.startMin, to: [...pick], fromName: WHO || peopleNames()[0] || 'Someone' };
+      closeSheet();
+      try { await rpc('lb_group_invite', { p_group: gid, p_data: data }); toast('Invite sent'); await load(); } catch (err) { toast('Could not send: ' + err.message); }
+    }
+  };
+  $('#sheet').oninput = null; $('#sheet').onchange = null;
+  $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
+}
+async function joinInvite(gid, iid, person) {
+  const g = G.find(x => x.id === gid), inv = (g?.invites || []).find(x => x.id === iid); if (!inv) return;
+  const d = inv.data, dt = d.start ? new Date(d.start) : null;
+  const sm = d.startMin != null ? d.startMin : dt ? dt.getHours() * 60 + dt.getMinutes() : null;
+  if (sm == null || !d.date) return toast('This invite is missing its time');
+  const hh = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const w = { id: newId(), type: 'class', once: true, grabOpen: true, who: [person], names: [d.title], instructors: [], dates: [d.date], days: [new Date(d.date + 'T12:00').getDay()], from: hh(Math.max(0, sm - 5)), to: hh(Math.min(1439, sm + 5)), perDay: 1, note: 'Invite from ' + (d.fromName || '') };
+  await saveWishes([...(S.wishes || []), w]);
+  await rpc('lb_group_invite_answer', { p_group: gid, p_id: iid, p_answers: { [person]: 'yes' } });
+  toast(person + ' is in — the computer books it within a minute'); await load();
+}
 function render() {
   if (!S) return;
   header();
@@ -325,14 +391,24 @@ function render() {
   const m = $('#main');
   $('#fab').style.display = tab === 'wishes' ? 'block' : 'none';
   if (tab === 'booked') {
-    const B = (S.booked || []).filter(b => inList(b.who));
+    const B = (S.booked || []).map(b => ({ ...b }));
+    for (const r of myShare()) {
+      const hit = B.find(b => b.kind !== 'court' && b.title === r.title && sameStart(b.start, r.start));
+      if (hit) Object.assign(hit, { eventId: r.eventId, status: r.status, pos: r.pos, date: r.date, time: r.time });
+      else if (r.start || r.date) B.push({ kind: 'class', title: r.title, start: r.start || (r.date + 'T12:00'), who: r.who, eventId: r.eventId, status: r.status, pos: r.pos, date: r.date, time: r.time, manual: true });
+    }
+    B.sort((a, b) => new Date(a.start) - new Date(b.start));
+    for (let i = B.length - 1; i >= 0; i--) if (!inList(B[i].who) || new Date(B[i].start) < Date.now() - 3600000) B.splice(i, 1);
+    window._B = B;
     const BW = bookedWarnings(B);
-    m.innerHTML = `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => `<div class="card ${b.kind}"><div class="top"><div>
+    m.innerHTML = invitesHtml() + `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => { const on = b.kind === 'court' ? [] : othersOn(b); return `<div class="card ${b.kind}"><div class="top"><div>
         <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
-        <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div></div>
-        <span class="tag ${BW[bi] ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : 'Booked'}</span></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}</div>`).join('')
+        <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div>
+        ${on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''}</div>
+        <span class="tag ${BW[bi] ? 'warnt' : b.status === 'waitlist' ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : b.status === 'waitlist' ? 'Waitlist' + (b.pos ? ' #' + b.pos : '') : 'Booked'}</span></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}
+        ${b.kind !== 'court' && G.length ? `<div class="actions"><button class="link" data-invite="${bi}">Invite</button></div>` : ''}</div>`; }).join('')
       : `<div class="empty">Nothing booked yet.</div>`)
-      + `<div class="sub" style="margin-top:10px">Shows what this app booked. Classes you book yourself in the Life Time app are in Life Time’s app.</div>`;
+      + `<div class="sub" style="margin-top:10px">Includes classes and waitlist spots from your Life Time account (checked every 30 min). 👥 shows when Colton, Lauren or anyone in your group is in the same class.</div>`;
   }
   if (tab === 'upcoming') {
     const T = (S.upcoming || []).filter(t => hasName(t.label));
@@ -632,6 +708,10 @@ $('#main').onclick = async e => {
   }
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
   if (d.addaway) openSheet(null, null, true);
+  if (d.invite !== undefined) { const b = window._B[+d.invite]; const dt = new Date(b.start); return openInvite({ title: b.title, eventId: b.eventId, date: b.date || ymdL(dt), time: b.time, start: b.start, startMin: dt.getHours() * 60 + dt.getMinutes() }); }
+  if (d.join) { const [g1, i1, n1] = d.join.split('|'); return joinInvite(g1, i1, n1); }
+  if (d.decline) { const [g1, i1, ns] = d.decline.split('|'); await rpc('lb_group_invite_answer', { p_group: g1, p_id: i1, p_answers: Object.fromEntries(ns.split(',').map(n => [n, 'no'])) }); toast('Let them know you can’t make it'); return load(); }
+  if (d.uninvite) { const [g1, i1] = d.uninvite.split('|'); if (!confirm('Cancel this invite?')) return; await rpc('lb_group_invite_cancel', { p_group: g1, p_id: i1 }); return load(); }
   const liveEl = e.target.closest('[data-live]'); if (liveEl) return liveWish(liveEl.dataset.live);
   const gapEl = e.target.closest('[data-gap]'); if (gapEl) return gapWish(gapEl.dataset.gap);
   if (d.cday !== undefined) { const i = +d.cday; CDAYS = CDAYS.includes(i) ? CDAYS.filter(x => x !== i) : CDAYS.concat(i); localStorage.setItem('lbCourtDays', JSON.stringify(CDAYS)); render(); }
