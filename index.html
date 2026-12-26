@@ -152,7 +152,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225210709';
+const BUILD = '20261225210917';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -502,8 +502,23 @@ function render() {
   if (tab === 'courts') renderCourts(m);
   if (tab === 'history') {
     const H = (S.history || []).filter(h => hasName(h.detail));
-    m.innerHTML = `<h2>History</h2>` + (H.length ? H.map(h => `<div class="card"><div class="top"><div><div class="sub">${fmtWhen(h.at)}</div>
-      <div>${esc(h.detail)}</div></div><span class="tag ${esc(h.status)}">${esc(h.status)}</span></div></div>`).join('')
+    const pn = peopleNames(), f2f = Object.fromEntries((S.people || []).map(p => [p.name.toLowerCase(), first(p.name)]));
+    const asP = x => { const v = x.trim().toLowerCase(); return pn.find(n => n.toLowerCase() === (f2f[v] || v)) || null; };
+    m.innerHTML = `<h2>History</h2>` + (H.length ? H.map(h => {
+      const parts = String(h.detail || '').split(' · ').map(x => x.trim()).filter(x => x && !/\n|content is loading|live chat/i.test(x));
+      const title = parts.shift() || '';
+      const date = parts.find(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
+      const who = [...new Set(parts.flatMap(x => x.split(/\s*(?:&|,| and )\s*/)).map(asP).filter(Boolean))];
+      let rest = parts.filter(x => x !== date && !x.split(/\s*(?:&|,| and )\s*/).every(y => asP(y)));
+      let tm = rest.length && /^\d{1,2}:\d\d(\s*(AM|PM))?( to |$)/i.test(rest[0]) ? rest.shift().split(' to ')[0] : '';
+      if (tm && !/AM|PM/i.test(tm)) tm += /PM/i.test(parts.find(x => / to /.test(x)) || '') ? ' PM' : ' AM';
+      rest = rest.map(x => x.replace(/^None of (.+) free$/i, (_, l) => 'No court free at ' + l.split(/,\s*/).map(fmt12).join(', ')).replace(/^spots\s+/i, 'Spot ').replace(new RegExp('\\b(' + pn.join('|') + ')\\s+(?=\\d)', 'g'), ''));
+      const when = date ? new Date(date + 'T12:00Z') : null;
+      const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.toLocaleDateString([], { day: 'numeric' })}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
+      return `<div class="card"><div class="calrow">${tile}<div style="flex:1;min-width:0"><div class="top"><div><div class="title">${esc(title)}</div>${whoPills(who)}
+        <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div>
+        <div class="sub" style="opacity:.75">${h.status === 'booked' ? 'Booked' : h.status === 'missed' ? 'Tried' : esc(h.status)} ${fmtWhen(h.at)}</div></div>
+        <span class="tag ${esc(h.status)}">${esc(h.status)}</span></div></div></div></div>`; }).join('')
       : `<div class="empty">No bookings yet.</div>`);
   }
   if (tab === 'settings') {
