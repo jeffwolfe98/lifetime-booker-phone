@@ -66,7 +66,7 @@
   .btn.ghost { background:var(--card); color:var(--ink); box-shadow:var(--shadow); }
   .fab { position:fixed; right:20px; bottom: calc(env(safe-area-inset-bottom) + 20px); width:58px; height:58px; border-radius:50%; border:0; background:var(--fab); color:var(--fab-ink); font-size:30px; line-height:58px; box-shadow:0 8px 20px rgba(0,0,0,.25); display:none; }
   .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:20; display:none; }
-  .sheet { position:fixed; left:0; right:0; bottom:0; z-index:21; background:var(--sheet); color:var(--ink); max-height:92vh; overflow:auto; padding:22px 18px calc(env(safe-area-inset-bottom) + 20px); border-radius:24px 24px 0 0; transform:translateY(100%); transition:transform .25s cubic-bezier(.2,.8,.2,1); }
+  .sheet { position:fixed; left:0; right:0; bottom:0; z-index:21; background:var(--sheet); color:var(--ink); max-height:calc(100dvh - max(env(safe-area-inset-top), 44px) - 12px); overflow:auto; padding:22px 18px calc(env(safe-area-inset-bottom) + 20px); border-radius:24px 24px 0 0; transform:translateY(100%); transition:transform .25s cubic-bezier(.2,.8,.2,1); }
   .sheet.open { transform:none; } .sheet-bg.open { display:block; }
   .seg { display:flex; background:var(--chip-bg); border-radius:14px; padding:3px; margin-bottom:16px; }
   .seg button { flex:1; padding:9px 4px; background:none; border:0; border-radius:11px; font-weight:500; font-size:14px; font-family:inherit; color:var(--mute); }
@@ -89,7 +89,7 @@
   .sw::after { content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 3px rgba(0,0,0,.25); }
   .sw.on { background:#34c759; } .sw.on::after { left:22px; }
   code { background:var(--chip-bg); padding:2px 6px; border-radius:6px; font-size:13px; word-break:break-all; }
-  .toast { position:fixed; left:50%; top: calc(env(safe-area-inset-top) + 12px); transform:translateX(-50%); background:#111; color:#fff; padding:10px 16px; border-radius:14px; font-size:14px; z-index:30; display:none; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  .toast { position:fixed; left:50%; bottom: calc(max(env(safe-area-inset-bottom), 16px) + 92px); transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); text-align:center; background:#1d1d22; color:#fff; border:1px solid rgba(255,255,255,.14); padding:10px 16px; border-radius:14px; font-size:14px; z-index:30; display:none; box-shadow:0 8px 24px rgba(0,0,0,.3); }
 .calrow{display:flex;gap:12px;align-items:flex-start}
 .cal{width:52px;flex:none;border-radius:14px;overflow:hidden;text-align:center;background:var(--field);border:1px solid var(--line)}
 .cal .cd{background:var(--ink);color:var(--bg);font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 0}
@@ -105,6 +105,8 @@
 .tchip{position:relative;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:14px;padding:10px 12px;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
 .tchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tchip i{font-style:normal;font-size:11px;font-weight:800;background:var(--accent);color:#fff;border-radius:99px;padding:2px 6px;margin-right:6px}
+.sbar{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:19;pointer-events:none}
+body.beast .sbar{background:rgba(14,14,16,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 </style>
 </head>
 <body>
@@ -126,7 +128,7 @@
 
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast"></div><div class="sbar"></div>
 
 <script>
 const SUPABASE_URL = 'https://zzdohsyyuhlgpzofeuqe.supabase.co';
@@ -147,7 +149,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225203822';
+const BUILD = '20261225204307';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
