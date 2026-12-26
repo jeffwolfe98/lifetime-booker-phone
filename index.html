@@ -152,7 +152,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225210309';
+const BUILD = '20261225210709';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -215,8 +215,8 @@ const fmtD = d => new Date(d + 'T12:00Z').toLocaleDateString([], { weekday:'shor
 function wishText(w) {
   if (w.type === 'away') return { t: '✈️ Away', s: `${fmtD(w.from)} → ${fmtD(w.to)} · ${w.who?.length ? w.who.join(' & ') : 'everyone'} · no bookings these days` };
   const days = w.dates?.length ? w.dates.map(fmtD).join(', ') : w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
-  if (w.type === 'class') return { t: w.names.join(' / '), s: `${w.instructors?.length ? 'with ' + w.instructors.join(' / ') + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${days} · for ${w.who.join(' & ')}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}` };
-  return { t: `Pickleball · ${w.duration} min${w.once ? ' · one time' : ''}`, s: `${w.times.map(fmt12).join(', ')} · ${days} · under ${personName(w.personId)}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
+  if (w.type === 'class') return { t: w.names.join(' / '), s: `${w.instructors?.length ? 'with ' + w.instructors.join(' / ') + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${days}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}` };
+  return { t: `Pickleball · ${w.duration} min${w.once ? ' · one time' : ''}`, s: `${w.times.map(fmt12).join(', ')} · ${days}${w.courts?.length ? ' · prefers ' + w.courts.join(', ') : ''}` };
 }
 
 // ---------- overlap warnings ----------
@@ -481,7 +481,7 @@ function render() {
     const W = (S.wishes || []).filter(w => w.type !== 'away').filter(mineW);
     const WW = wishWarnings(S.wishes || []);
     m.innerHTML = `<h2>Wish list</h2>` + (W.length ? W.map(w => { const x = wishText(w); return `
-      <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div><div class="sub">${esc(x.s)}</div></div>
+      <div class="card ${w.type}"><div class="top"><div><div class="title">${esc(x.t)}</div>${whoPills(whoOf(w).map(n => peopleNames().find(p => p.toLowerCase() === n) || n))}<div class="sub">${esc(x.s)}</div></div>
       ${w.paused ? '<span class="tag missed">Paused</span>' : WW[w.id] ? '<span class="tag warnt">⚠️ Overlap</span>' : ''}</div>${warnHtml(WW[w.id])}
       <div class="actions"><button class="link" data-edit="${w.id}">Edit</button><button class="link" data-pause="${w.id}">${w.paused ? 'Resume' : 'Pause'}</button>
       <button class="link" data-del="${w.id}">Delete</button></div></div>`; }).join('')
@@ -491,8 +491,8 @@ function render() {
         return `<h2 style="font-size:20px;margin-top:22px">👥 ${esc(g.name)}</h2>
         <div class="sub" style="margin:-8px 4px 10px">With ${others.length ? esc(others.join(', ')) : '(waiting for the others to join)'} · each household books its own people, seated together.</div>`
         + ((g.wishes || []).filter(w => !w.people?.length || inList(w.people)).length ? g.wishes.filter(w => !w.people?.length || inList(w.people)).map(w => `
-        <div class="card class"><div class="top"><div><div class="title">${esc(w.names.join(' / '))}</div>
-          <div class="sub">${w.instructors?.length ? 'with ' + esc(w.instructors.join(' / ')) + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day'} · for ${esc(w.people?.length ? w.people.join(' & ') : 'everyone')}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}</div></div>
+        <div class="card class"><div class="top"><div><div class="title">${esc(w.names.join(' / '))}</div>${w.people?.length ? whoPills(w.people) : '<div class="whos"><span class="whop" style="padding-left:10px">👥 Everyone</span></div>'}
+          <div class="sub">${w.instructors?.length ? 'with ' + esc(w.instructors.join(' / ')) + ' · ' : ''}${fmt12(w.from)}–${fmt12(w.to)} · ${w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day'}${w.spots?.length ? ' · spots ' + w.spots.join(', ') : ''}</div></div>
           ${w.paused ? '<span class="tag missed">Paused</span>' : '<span class="tag">Group</span>'}</div>
         <div class="actions"><button class="link" data-gedit="${g.id}|${w.id}">Edit</button><button class="link" data-gpause="${g.id}|${w.id}">${w.paused ? 'Resume' : 'Pause'}</button>
         <button class="link" data-gdel="${g.id}|${w.id}">Delete</button></div></div>`).join('')
