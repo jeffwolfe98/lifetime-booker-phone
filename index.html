@@ -95,6 +95,8 @@
 .cal .cd{background:var(--ink);color:var(--bg);font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 0}
 .cal .cn{font-size:22px;font-weight:800;line-height:1.1;padding-top:3px}.cal .cm{font-size:10px;opacity:.6;font-weight:700;padding-bottom:4px}
 .ctime{color:var(--ink,#1a1a1a)}
+.invps{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin-top:6px}
+.invp{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--pill);color:var(--mute);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -137,7 +139,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225201421';
+const BUILD = '20261225202454';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -344,8 +346,13 @@ function inviteLines(g, inv) {
 function sentFor(item) {
   const out = [];
   for (const g of G) for (const inv of g.invites || []) if (inv.from === g.me) { const d = inv.data || {};
-    if ((item.eventId && d.eventId === item.eventId) || (d.title === item.title && sameStart(d.start, item.start))) out.push(...inviteLines(g, inv)); }
-  return out.length ? '<div class="sub">📨 ' + out.join(' · ') + '</div>' : '';
+    if (!((item.eventId && d.eventId === item.eventId) || (d.title === item.title && sameStart(d.start, item.start)))) continue;
+    const on = othersOn(d);
+    for (const n of d.to || []) { const a = (inv.answers || {})[n], x = on.find(o => o.who.map(lc).includes(lc(n)));
+      const ic = x ? (x.status === 'waitlist' ? ' ⏳' + (x.pos ? '#' + x.pos : '') : ' ✅') : a === 'yes' ? ' 👍' : a === 'no' ? ' ❌' : '';
+      const tip = x ? statusTxt(x) : a === 'yes' ? 'joining' : a === 'no' ? "can't make it" : 'no answer yet';
+      out.push('<span class="invp" title="Invited ' + esc(n) + ' · ' + tip + '">📨 ' + esc(n) + ic + '</span>'); } }
+  return out.length ? '<div class="invps">' + out.join('') + '</div>' : '';
 }
 function invitesHtml(incomingOnly) {
   const mine = peopleNames().map(lc), rows = [];
@@ -423,8 +430,8 @@ function render() {
     m.innerHTML = invitesHtml() + `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => { const on = b.kind === 'court' ? [] : othersOn(b); return `<div class="card ${b.kind}"><div class="top"><div>
         <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
         <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div>
-        ${on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''}${b.kind !== 'court' ? sentFor(b) : ''}</div>
-        <span class="tag ${BW[bi] ? 'warnt' : b.status === 'waitlist' ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : b.status === 'waitlist' ? 'Waitlist' + (b.pos ? ' #' + b.pos : '') : 'Booked'}</span></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}
+        ${on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''}</div>
+        <div style="text-align:right"><span class="tag ${BW[bi] ? 'warnt' : b.status === 'waitlist' ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : b.status === 'waitlist' ? 'Waitlist' + (b.pos ? ' #' + b.pos : '') : 'Booked'}</span>${b.kind !== 'court' ? sentFor(b) : ''}</div></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}
         ${b.kind !== 'court' && G.length ? `<div class="actions"><button class="link" data-invite="${bi}">Invite</button></div>` : ''}</div>`; }).join('')
       : `<div class="empty">Nothing booked yet.</div>`)
       + `<div class="sub" style="margin-top:10px">Includes classes and waitlist spots from your Life Time account (checked every 30 min). 👥 shows when Colton, Lauren or anyone in your group is in the same class.</div>`;
@@ -441,8 +448,8 @@ function render() {
       const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.toLocaleDateString([], { day: 'numeric' })}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
       const sent = t.kind === 'class' ? sentFor({ eventId: t.eventId, title, start: t.start }) : '';
       return `<div class="card ${t.kind}"><div class="calrow">${tile}<div style="flex:1;min-width:0"><div class="top"><div><div class="title">${esc(title)}</div>
-        <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div><div class="sub">⏰ Books ${fmtWhen(t.opensAt)}</div>${sent}</div>
-        <span class="tag ${esc(t.status)}">${esc(t.status)}</span></div>
+        <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div><div class="sub">⏰ Books ${fmtWhen(t.opensAt)}</div></div>
+        <div style="text-align:right"><span class="tag ${esc(t.status)}">${esc(t.status)}</span>${sent}</div></div>
         ${t.kind === 'class' && t.start ? (() => { const on = othersOn({ eventId: t.eventId, title: t.title, start: t.start }); return on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''; })() : ''}
         <div class="actions"><button class="link" data-test="${esc(t.key)}">Test now</button>${t.kind === 'class' && t.start && G.length ? `<button class="link" data-tinvite="${T.indexOf(t)}">Invite</button>` : ''}</div></div></div></div>`; }).join('')
       : `<div class="empty">Nothing lined up yet. Add something to your wish list.</div>`)
