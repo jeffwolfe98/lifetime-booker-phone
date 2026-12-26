@@ -127,7 +127,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225195704';
+const BUILD = '20261225200521';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -411,13 +411,14 @@ function render() {
       + `<div class="sub" style="margin-top:10px">Includes classes and waitlist spots from your Life Time account (checked every 30 min). 👥 shows when Colton, Lauren or anyone in your group is in the same class.</div>`;
   }
   if (tab === 'upcoming') {
-    const T = (S.upcoming || []).filter(t => hasName(t.label));
+    const T = (S.upcoming || []).filter(t => hasName(t.label)); window._T = T;
     m.innerHTML = `<h2>To book</h2><div class="sub" style="margin:-4px 0 12px">Not booked yet — the computer grabs these the moment they open.</div>` + (T.length ? T.map(t => {
       const [title, ...rest] = t.label.split(' · ');
       return `<div class="card ${t.kind}"><div class="top"><div><div class="title">${esc(title)}</div>
         <div class="sub">${esc(rest.join(' · '))}</div><div class="sub">Opens ${fmtWhen(t.opensAt)}</div></div>
         <span class="tag ${esc(t.status)}">${esc(t.status)}</span></div>
-        <div class="actions"><button class="link" data-test="${esc(t.key)}">Test now</button></div></div>`; }).join('')
+        ${t.kind === 'class' && t.start ? (() => { const on = othersOn({ eventId: t.eventId, title: t.title, start: t.start }); return on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''; })() : ''}
+        <div class="actions"><button class="link" data-test="${esc(t.key)}">Test now</button>${t.kind === 'class' && t.start && G.length ? `<button class="link" data-tinvite="${T.indexOf(t)}">Invite</button>` : ''}</div></div>`; }).join('')
       : `<div class="empty">Nothing lined up yet. Add something to your wish list.</div>`)
       + `<button class="btn ghost" data-cmd="scan">Check the schedule now</button>`;
   }
@@ -709,6 +710,7 @@ $('#main').onclick = async e => {
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
   if (d.addaway) openSheet(null, null, true);
   if (d.invite !== undefined) { const b = window._B[+d.invite]; const dt = new Date(b.start); return openInvite({ title: b.title, eventId: b.eventId, date: b.date || ymdL(dt), time: b.time, start: b.start, startMin: dt.getHours() * 60 + dt.getMinutes() }); }
+  if (d.tinvite !== undefined) { const t = window._T[+d.tinvite]; const dt = new Date(t.start); return openInvite({ title: t.title, eventId: t.eventId, date: t.date, time: dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), start: t.start, startMin: dt.getHours() * 60 + dt.getMinutes() }); }
   if (d.join) { const [g1, i1, n1] = d.join.split('|'); return joinInvite(g1, i1, n1); }
   if (d.decline) { const [g1, i1, ns] = d.decline.split('|'); await rpc('lb_group_invite_answer', { p_group: g1, p_id: i1, p_answers: Object.fromEntries(ns.split(',').map(n => [n, 'no'])) }); toast('Let them know you can’t make it'); return load(); }
   if (d.uninvite) { const [g1, i1] = d.uninvite.split('|'); if (!confirm('Cancel this invite?')) return; await rpc('lb_group_invite_cancel', { p_group: g1, p_id: i1 }); return load(); }
