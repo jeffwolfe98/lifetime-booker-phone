@@ -110,6 +110,65 @@ body.beast .sbar{background:rgba(14,14,16,.92);-webkit-backdrop-filter:blur(12px
 .whos{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
 .whop{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 10px 3px 3px;border-radius:99px;background:var(--pill);color:var(--ink)}
 .wav{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff}
+
+/* ================= SOFT UI (neumorphic): flat surface, raised cards, sunken tracks, glowing gold when on ================= */
+:root { --bg:#efebe5; --card:#efebe5; --sheet:#efebe5; --field:#efebe5; --pill:#efebe5; --chip-bg:#efebe5;
+  --hi:rgba(255,255,255,.95); --lo:rgba(140,118,88,.30); --gold:linear-gradient(135deg,#d8b37e,#a8865a); --glow:rgba(201,164,111,.55); --on-ink:#fff;
+  --up:-7px -7px 16px var(--hi), 8px 8px 18px var(--lo); --upS:-4px -4px 9px var(--hi), 4px 4px 10px var(--lo);
+  --in:inset -4px -4px 9px var(--hi), inset 5px 5px 11px var(--lo); --inS:inset -2px -2px 5px var(--hi), inset 3px 3px 6px var(--lo);
+  --onS:0 8px 20px var(--glow), inset 1px 1px 2px rgba(255,255,255,.35); }
+@media (prefers-color-scheme: dark) { :root { --bg:#1d1d21; --card:#1d1d21; --sheet:#1d1d21; --field:#1d1d21; --pill:#1d1d21; --chip-bg:#1d1d21;
+  --hi:rgba(255,255,255,.055); --lo:rgba(0,0,0,.7); --gold:linear-gradient(135deg,#ecc994,#c9a46f); --glow:rgba(212,174,120,.42); --on-ink:#1a1a1a; } }
+body.beast { --bg:#16161a; --card:rgba(26,26,30,.78); --sheet:#1a1a1e; --field:#1d1d21; --pill:rgba(30,30,34,.8); --chip-bg:#1d1d21;
+  --hi:rgba(255,255,255,.05); --lo:rgba(0,0,0,.75); --gold:linear-gradient(135deg,#ecc994,#c9a46f); --glow:rgba(212,174,120,.42); --on-ink:#1a1a1a; }
+.card { background:var(--card); box-shadow:var(--up); border-radius:28px; padding:16px; margin-bottom:18px; }
+nav { background:var(--bg); box-shadow:var(--in); border-radius:999px; padding:5px; margin:16px 0 0; gap:2px; }
+body.beast nav { background:rgba(22,22,26,.8); }
+nav button { background:transparent; box-shadow:none; color:var(--mute); font-weight:700; font-size:13.5px; padding:10px 14px; transition:all .15s; }
+nav button.on { background:var(--gold); color:var(--on-ink); box-shadow:var(--onS); }
+.people { gap:16px; padding:16px 2px 6px; }
+.person:not(.on) .av { background:var(--bg) !important; color:var(--mute); box-shadow:var(--upS); opacity:1; }
+.person.on .av { opacity:1; box-shadow:0 8px 18px -3px rgba(0,0,0,.35), inset 1px 1px 2px rgba(255,255,255,.35); }
+body.beast .person.on .av { box-shadow:0 8px 18px -3px rgba(0,0,0,.6), inset 1px 1px 2px rgba(255,255,255,.3); }
+.mode { background:var(--bg); box-shadow:var(--upS); color:var(--accent-ink); font-weight:800; padding:6px 12px; }
+.mode.live { background:var(--gold); color:var(--on-ink); box-shadow:var(--onS); }
+.tag { background:var(--bg); box-shadow:var(--inS); font-weight:700; }
+.tag.booked, .tag.dry-run-ok, .tag.test-ok { background:var(--bg); color:var(--ok); }
+.tag.missed { background:var(--bg); color:var(--bad); }
+.tag.warnt { background:var(--bg); }
+.tag.booking { background:var(--gold); color:var(--on-ink); box-shadow:var(--onS); }
+.actions { gap:10px; margin-top:12px; flex-wrap:wrap; }
+.link { background:var(--bg); box-shadow:var(--upS); padding:8px 14px; border-radius:999px; font-weight:700; }
+.link:active, .chip:active, .btn.ghost:active, .tchip:active { box-shadow:var(--inS); }
+.btn { background:var(--gold); color:var(--on-ink); box-shadow:var(--onS); border-radius:999px; font-weight:800; padding:16px; margin-top:14px; }
+.btn.ghost { background:var(--bg); color:var(--ink); box-shadow:var(--upS); font-weight:700; }
+.fab { background:var(--gold); color:var(--on-ink); box-shadow:0 10px 24px var(--glow), inset 1px 1px 2px rgba(255,255,255,.35); }
+.sheet { background:var(--sheet); border-radius:32px 32px 0 0; padding-top:24px; }
+.seg { background:var(--bg); box-shadow:var(--in); border-radius:999px; padding:5px; }
+.seg button { border-radius:999px; font-weight:700; padding:10px 4px; }
+.seg button.on { background:var(--gold); color:var(--on-ink); box-shadow:var(--onS); }
+input[type=text], input[type=email], input[type=password], input[type=url], input[type=time], input[type=date], select, #pick { border:0 !important; background:var(--field) !important; box-shadow:var(--in); border-radius:18px !important; padding:13px 16px; }
+.chips { gap:10px; }
+.chip { border:0; background:var(--bg); box-shadow:var(--upS); font-weight:600; padding:10px 15px; }
+.chip.on { background:var(--gold); color:var(--on-ink); box-shadow:var(--onS); }
+.plist { border:0; background:var(--bg); box-shadow:var(--in); border-radius:20px; }
+.prow { border-bottom:1px solid var(--line); padding:13px 16px; } .prow:active { background:transparent; box-shadow:var(--inS); }
+.sw { background:var(--bg); box-shadow:var(--in); width:58px; height:34px; border-radius:999px; }
+.sw::after { top:4px; left:4px; width:26px; height:26px; background:var(--bg); box-shadow:2px 2px 6px var(--lo), -1px -1px 3px var(--hi); }
+.sw.on { background:var(--gold); box-shadow:inset 2px 2px 5px rgba(0,0,0,.15), 0 6px 16px var(--glow); }
+.sw.on::after { left:28px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+.cal { border:0; background:var(--bg); box-shadow:var(--in); border-radius:18px; padding:6px 0; overflow:visible; }
+.cal .cd { background:none; color:var(--accent-ink); padding:1px 0 0; }
+body.beast .cal { background:rgba(22,22,26,.85); }
+.whop, .invp { background:var(--bg); box-shadow:var(--inS); }
+body.beast .whop, body.beast .invp, body.beast .tag, body.beast .link, body.beast .chip { background:rgba(26,26,30,.9); }
+.tchip { border:0; background:var(--bg); box-shadow:var(--upS); border-radius:999px; padding:11px 14px; }
+.tchip.on { background:var(--gold); color:var(--on-ink); box-shadow:var(--onS); }
+.tchip i { background:var(--on-ink); color:var(--accent-ink); }
+.warn { border-radius:16px; box-shadow:var(--inS); }
+.srow { border-top-color:var(--line); }
+code { background:var(--bg); box-shadow:var(--inS); }
+.empty { color:var(--mute); }
 </style>
 </head>
 <body>
@@ -152,7 +211,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225210917';
+const BUILD = '20261225213045';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
