@@ -107,6 +107,9 @@
 .tchip i{font-style:normal;font-size:11px;font-weight:800;background:var(--accent);color:#fff;border-radius:99px;padding:2px 6px;margin-right:6px}
 .sbar{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:19;pointer-events:none}
 body.beast .sbar{background:rgba(14,14,16,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.whos{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.whop{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 10px 3px 3px;border-radius:99px;background:var(--pill);color:var(--ink)}
+.wav{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff}
 </style>
 </head>
 <body>
@@ -149,7 +152,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225204307';
+const BUILD = '20261225210309';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -180,6 +183,7 @@ const first = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
 const peopleNames = () => { const p = CAT?.participants?.length ? CAT.participants : (S?.people || []).map(p => p.name.split(/\s+/)[0]); return [...new Set(p)]; };
 const hasName = text => !WHO || new RegExp('(^|[^a-z])' + WHO.toLowerCase().replace(/[^a-z' -]/g, '') + '([^a-z]|$)', 'i').test(String(text || ''));
 const inList = arr => !WHO || (arr || []).some(n => first(n) === WHO.toLowerCase());
+const whoPills = names => { const all = peopleNames(); return names.length ? '<div class="whos">' + names.map(n => { const i = all.indexOf(n); return '<span class="whop"><span class="wav" style="background:' + (i >= 0 ? AV[i % AV.length] : '#8a8a8f') + '">' + esc(n[0].toUpperCase()) + '</span>' + esc(n) + '</span>'; }).join('') + '</div>' : ''; };
 function renderPeople() {
   const names = peopleNames();
   if (WHO && !names.includes(WHO)) WHO = '';
@@ -443,7 +447,7 @@ function render() {
     const BW = bookedWarnings(B);
     m.innerHTML = invitesHtml() + `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => { const on = b.kind === 'court' ? [] : othersOn(b); return `<div class="card ${b.kind}"><div class="top"><div>
         <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
-        <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div>
+        ${whoPills((b.who || []).map(n => peopleNames().find(x => x.toLowerCase() === first(n)) || n))}${b.cancelBy ? `<div class="sub">Free cancel until ${fmtWhen(b.cancelBy)}</div>` : ''}
         ${on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''}</div>
         <div style="text-align:right"><span class="tag ${BW[bi] ? 'warnt' : b.status === 'waitlist' ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : b.status === 'waitlist' ? 'Waitlist' + (b.pos ? ' #' + b.pos : '') : 'Booked'}</span>${b.kind !== 'court' ? sentFor(b) : ''}</div></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}
         ${b.kind !== 'court' && G.length ? `<div class="actions"><button class="link" data-invite="${bi}">Invite</button></div>` : ''}</div>`; }).join('')
@@ -455,13 +459,16 @@ function render() {
     m.innerHTML = invitesHtml(true) + `<h2>To book</h2><div class="sub" style="margin:-4px 0 12px">Not booked yet — the computer grabs these the moment they open.</div>` + (T.length ? T.map(t => {
       const [title0, ...rest0] = t.label.split(' · ');
       const title = t.title || title0;
-      const rest = rest0.filter(x => !/^\d{4}-\d{2}-\d{2}$/.test(x.trim()));
+      const pn = peopleNames(), fullToFirst = Object.fromEntries((S.people || []).map(p => [p.name.toLowerCase(), first(p.name)]));
+      const asPerson = x => { const v = x.trim().toLowerCase(); const f = fullToFirst[v] || v; return pn.find(n => n.toLowerCase() === f) || null; };
+      const who = [...new Set([...(t.who || []).map(n => asPerson(n) || n), ...rest0.flatMap(x => x.split(/\s*(?:&|,| and )\s*/)).map(asPerson).filter(Boolean)])];
+      const rest = rest0.filter(x => !/^\d{4}-\d{2}-\d{2}$/.test(x.trim()) && !x.split(/\s*(?:&|,| and )\s*/).every(y => asPerson(y)));
       const when = t.start ? new Date(t.start) : (t.date ? new Date(t.date + 'T12:00Z') : null);
       const tm = rest.length && /\d(:\d\d)?\s*(AM|PM)/i.test(rest[0]) ? rest.shift().split(' to ')[0].replace(/^(\d+:\d\d)$/, m => m + (/PM/i.test(rest0[0]) ? ' PM' : ' AM'))
         : (t.start ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
       const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.toLocaleDateString([], { day: 'numeric' })}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
       const sent = t.kind === 'class' ? sentFor({ eventId: t.eventId, title, start: t.start }) : '';
-      return `<div class="card ${t.kind}"><div class="calrow">${tile}<div style="flex:1;min-width:0"><div class="top"><div><div class="title">${esc(title)}</div>
+      return `<div class="card ${t.kind}"><div class="calrow">${tile}<div style="flex:1;min-width:0"><div class="top"><div><div class="title">${esc(title)}</div>${whoPills(who)}
         <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div><div class="sub">⏰ Books ${fmtWhen(t.opensAt)}</div></div>
         <div style="text-align:right"><span class="tag ${esc(t.status)}">${esc(t.status)}</span>${sent}</div></div>
         ${t.kind === 'class' && t.start ? (() => { const on = othersOn({ eventId: t.eventId, title: t.title, start: t.start }); return on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''; })() : ''}
