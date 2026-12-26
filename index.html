@@ -253,7 +253,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225215240';
+const BUILD = '20261225220436';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -929,11 +929,11 @@ function renderStats(m) {
   const cells = Array(mStart.getUTCDay()).fill('<div class="st-dd blank"></div>').concat(Array.from({ length: days }, (_, i) => { const d = mY + '-' + String(i + 1).padStart(2, '0'); return `<div class="st-dd ${dayKind(d)} ${d === today ? 'today' : ''}">${i + 1}</div>`; }));
   const mVisits = new Set(mv.map(x => x.date)).size, mClasses = new Set(mv.filter(x => x.kind === 'class').map(x => x.date + x.title)).size;
   // by class
-  const by = {}; for (const x of stVisits().filter(x => x.date >= from && x.date <= today && (!WHO || lc(x.who) === lc(WHO)))) { const k = x.kind === 'court' ? 'Courts' : String(x.title).replace(/\s*[-–(].*$/, '').trim() || 'Class'; (by[k] = by[k] || new Set()).add(x.date + '|' + x.title); }
+  const by = {}; for (const x of stVisits().filter(x => x.kind !== 'checkin' && x.date >= from && x.date <= today && (!WHO || lc(x.who) === lc(WHO)))) { const k = x.kind === 'court' ? 'Courts' : String(x.title).replace(/\s*[-–(].*$/, '').trim() || 'Class'; (by[k] = by[k] || new Set()).add(x.date + '|' + x.title); }
   const byL = Object.entries(by).map(([k, v]) => [k, v.size]).sort((a, b) => b[1] - a[1]).slice(0, 6), byMax = Math.max(1, ...byL.map(x => x[1]));
   const allGoals = stGoals().filter(stMine);
   const empty = !stVisits().length;
-  m.innerHTML = `<h2>Stats</h2><div class="sub" style="margin:-4px 0 14px">${WHO ? esc(WHO) + ' · ' : ''}From your Life Time reservations and what the app booked</div>
+  m.innerHTML = `<h2>Stats</h2><div class="sub" style="margin:-4px 0 14px">${WHO ? esc(WHO) + ' · ' : ''}From Life Time check-ins, reservations and what the app booked</div>
   <div class="st-seg">${[7, 30, 90].map(n => `<button data-strange="${n}" class="${ST_RANGE === n ? 'on' : ''}">${n} days</button>`).join('')}</div>
   ${empty ? `<div class="card"><div class="st-empty">No visits yet — they'll show up here after your first classes and courts. The computer reads them from Life Time a few times a day.</div></div>` : ''}
   <div class="st-duo">${ringFor('visits', 'Gym visits')}${ringFor('classes', 'Classes')}</div>
@@ -943,7 +943,7 @@ function renderStats(m) {
   <div class="card"><div class="st-row"><div><div class="st-t">${mStart.toLocaleDateString('en-US', { month: 'long', year: ST_MONTH ? 'numeric' : undefined, timeZone: 'UTC' })}</div><div class="st-m">${mVisits} visit${mVisits === 1 ? '' : 's'} · ${mClasses} class${mClasses === 1 ? '' : 'es'}</div></div>
    <div class="st-mnav"><button data-stmonth="-1">‹</button><button data-stmonth="1" ${ST_MONTH >= 0 ? 'disabled style="opacity:.35"' : ''}>›</button></div></div>
    <div class="st-heat">${'SMTWTFS'.split('').map(d => `<div class="st-hd">${d}</div>`).join('')}${cells.join('')}</div>
-   <div class="st-m" style="margin-top:10px">Gold = class · light gold = court only</div></div>
+   <div class="st-m" style="margin-top:10px">Gold = class · light gold = gym visit</div></div>
   <div class="card"><div class="st-t">By class <span class="st-m" style="font-weight:500">· last ${ST_RANGE} days</span></div>${byL.length ? byL.map(([n, v]) => `<div class="st-hb"><div class="n">${esc(n)}</div><div class="tr"><div class="f" style="width:calc(${v / byMax * 100}% - 4px)"></div></div><div class="v">${v}</div></div>`).join('') : '<div class="st-empty">Nothing yet</div>'}</div>
   <div class="card"><div class="st-row"><div class="st-t">Goals</div><button class="st-add" data-stnew="visits">+ New goal</button></div>
    ${allGoals.length ? allGoals.map(g => { const [a, b] = stPeriod(g.per), n = stCount(g, a, b), p = n / g.count; return `<button class="st-gl" data-stedit="${g.id}"><div class="st-mini">${stRing(p, 44, 17, 6)}<b>${n}</b></div><div style="flex:1"><div class="st-t" style="font-size:13.5px">${esc(stLabel(g))}</div><div class="st-m">${g.count} / ${g.per}${g.paused ? ' · paused' : ''}</div></div><div class="st-m">${p >= 1 ? '🎉' : Math.round(p * 100) + '%'}</div></button>`; }).join('') : '<div class="st-empty">No goals yet. Set one for gym visits or classes, per week or month.</div>'}</div>`;
