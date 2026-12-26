@@ -126,13 +126,18 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const spotList = v => String(v || '').split(/[ ,]+/).map(Number).filter(n => Number.isInteger(n) && n > 0);
 const list = s => s.split(',').map(x => x.trim()).filter(Boolean);
+// Always show Life Time Beaverton's time (Pacific), even when the phone is in another time zone.
+const TZ = 'America/Los_Angeles';
+for (const m of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']) { const o = Date.prototype[m]; Date.prototype[m] = function (l, opt) { return o.call(this, l, { timeZone: TZ, ...(opt || {}) }); }; }
+const clubMin = dt => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(dt).map(x => [x.type, x.value])); return (+p.hour % 24) * 60 + +p.minute; };
+const clubYmd = dt => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(dt);
 const fmtWhen = iso => new Date(iso).toLocaleString([], { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
 const fmt12 = hhmm => { const [h,m] = hhmm.split(':').map(Number); return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
 const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225201132';
+const BUILD = '20261225201421';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -330,8 +335,19 @@ const myShare = () => { for (const g of G) { const sh = (g.shares || []).find(x 
 const othersOn = r => { const out = []; for (const g of G) for (const sh of g.shares || []) { if (sh.hid === g.me) continue; for (const x of sh.items || []) if ((r.eventId && x.eventId === r.eventId) || (!r.eventId && x.title === r.title && sameStart(x.start, r.start))) out.push(x); } return out; };
 const statusTxt = x => x.status === 'waitlist' ? 'waitlist' + (x.pos ? ' #' + x.pos : '') : 'signed up';
 const otherPeople = () => { const out = []; for (const g of G) for (const m of g.members || []) if (m.hid !== g.me) for (const p of m.people || []) out.push({ name: p, gid: g.id, label: m.label }); return out; };
-const whenTxt = d => { const dt = d.start ? new Date(d.start) : new Date(d.date + 'T12:00'); return dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + (d.time ? ' · ' + String(d.time).split(' to ')[0] : (d.start ? ' · ' + dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')); };
-function invitesHtml() {
+const whenTxt = d => { const dt = d.start ? new Date(d.start) : new Date(d.date + 'T12:00'); return dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + (d.start ? ' · ' + dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : (d.time ? ' · ' + String(d.time).split(' to ')[0] : '')); };
+function inviteLines(g, inv) {
+  const d = inv.data || {}, on = othersOn(d);
+  return (d.to || []).map(n => { const a = (inv.answers || {})[n], x = on.find(o => o.who.map(lc).includes(lc(n)));
+    return esc(n) + ': ' + (x ? (x.status === 'waitlist' ? '⏳ ' : '✅ ') + statusTxt(x) : a === 'yes' ? '👍 joining (booking…)' : a === 'no' ? "❌ can't make it" : 'invited · no answer yet'); });
+}
+function sentFor(item) {
+  const out = [];
+  for (const g of G) for (const inv of g.invites || []) if (inv.from === g.me) { const d = inv.data || {};
+    if ((item.eventId && d.eventId === item.eventId) || (d.title === item.title && sameStart(d.start, item.start))) out.push(...inviteLines(g, inv)); }
+  return out.length ? '<div class="sub">📨 ' + out.join(' · ') + '</div>' : '';
+}
+function invitesHtml(incomingOnly) {
   const mine = peopleNames().map(lc), rows = [];
   for (const g of G) for (const inv of g.invites || []) {
     const d = inv.data || {}; if (d.start && new Date(d.start) < Date.now()) continue;
@@ -343,10 +359,8 @@ function invitesHtml() {
         + '<div class="sub">' + othersOn(d).map(x => esc(x.who.join(' & ')) + ': ' + statusTxt(x)).join(' · ') + '</div>'
         + '<div class="actions">' + open.map(n => '<button class="link" data-join="' + g.id + '|' + inv.id + '|' + esc(n) + '">Join' + (open.length > 1 ? ' (' + esc(n) + ')' : '') + '</button>').join('')
         + '<button class="link" data-decline="' + g.id + '|' + inv.id + '|' + esc(open.join(',')) + '">No thanks</button></div></div>');
-    } else {
-      const on = othersOn(d);
-      const st = (d.to || []).map(n => { const a = (inv.answers || {})[n], x = on.find(o => o.who.map(lc).includes(lc(n)));
-        return esc(n) + ': ' + (x ? (x.status === 'waitlist' ? '⏳ ' : '✅ ') + statusTxt(x) : a === 'yes' ? '👍 joining (booking…)' : a === 'no' ? "❌ can't make it" : '… no answer yet'); });
+    } else if (!incomingOnly) {
+      const st = inviteLines(g, inv);
       rows.push('<div class="card"><div class="title">📨 You invited ' + esc((d.to || []).join(' & ')) + '</div><div class="sub">' + esc(d.title) + ' · ' + esc(whenTxt(d)) + '</div><div class="sub">' + st.join('<br>') + '</div>'
         + '<div class="actions"><button class="link" data-uninvite="' + g.id + '|' + inv.id + '">Cancel invite</button></div></div>');
     }
@@ -372,7 +386,7 @@ function openInvite(d) {
       const gid = ppl.find(p => pick.has(p.name)).gid;
       const data = { title: d.title, eventId: d.eventId || null, date: d.date, time: d.time || '', start: d.start, startMin: d.startMin, to: [...pick], fromName: WHO || peopleNames()[0] || 'Someone' };
       closeSheet();
-      try { await rpc('lb_group_invite', { p_group: gid, p_data: data }); toast('Invite sent'); await load(); } catch (err) { toast('Could not send: ' + err.message); }
+      try { await rpc('lb_group_invite', { p_group: gid, p_data: data }); await load(); toast('✅ Invite sent to ' + data.to.join(' & ') + ' — it shows on the class card'); } catch (err) { toast('Could not send: ' + err.message); }
     }
   };
   $('#sheet').oninput = null; $('#sheet').onchange = null;
@@ -381,7 +395,7 @@ function openInvite(d) {
 async function joinInvite(gid, iid, person) {
   const g = G.find(x => x.id === gid), inv = (g?.invites || []).find(x => x.id === iid); if (!inv) return;
   const d = inv.data, dt = d.start ? new Date(d.start) : null;
-  const sm = d.startMin != null ? d.startMin : dt ? dt.getHours() * 60 + dt.getMinutes() : null;
+  const sm = dt ? clubMin(dt) : d.startMin;
   if (sm == null || !d.date) return toast('This invite is missing its time');
   const hh = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const w = { id: newId(), type: 'class', once: true, grabOpen: true, who: [person], names: [d.title], instructors: [], dates: [d.date], days: [new Date(d.date + 'T12:00').getDay()], from: hh(Math.max(0, sm - 5)), to: hh(Math.min(1439, sm + 5)), perDay: 1, note: 'Invite from ' + (d.fromName || '') };
@@ -409,7 +423,7 @@ function render() {
     m.innerHTML = invitesHtml() + `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => { const on = b.kind === 'court' ? [] : othersOn(b); return `<div class="card ${b.kind}"><div class="top"><div>
         <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
         <div class="sub">${esc((b.who || []).join(' & '))}${b.cancelBy ? ` · free cancel until ${fmtWhen(b.cancelBy)}` : ''}</div>
-        ${on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''}</div>
+        ${on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''}${b.kind !== 'court' ? sentFor(b) : ''}</div>
         <span class="tag ${BW[bi] ? 'warnt' : b.status === 'waitlist' ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : b.status === 'waitlist' ? 'Waitlist' + (b.pos ? ' #' + b.pos : '') : 'Booked'}</span></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}
         ${b.kind !== 'court' && G.length ? `<div class="actions"><button class="link" data-invite="${bi}">Invite</button></div>` : ''}</div>`; }).join('')
       : `<div class="empty">Nothing booked yet.</div>`)
@@ -417,16 +431,17 @@ function render() {
   }
   if (tab === 'upcoming') {
     const T = (S.upcoming || []).filter(t => hasName(t.label)); window._T = T;
-    m.innerHTML = `<h2>To book</h2><div class="sub" style="margin:-4px 0 12px">Not booked yet — the computer grabs these the moment they open.</div>` + (T.length ? T.map(t => {
+    m.innerHTML = invitesHtml(true) + `<h2>To book</h2><div class="sub" style="margin:-4px 0 12px">Not booked yet — the computer grabs these the moment they open.</div>` + (T.length ? T.map(t => {
       const [title0, ...rest0] = t.label.split(' · ');
       const title = t.title || title0;
       const rest = rest0.filter(x => !/^\d{4}-\d{2}-\d{2}$/.test(x.trim()));
       const when = t.start ? new Date(t.start) : (t.date ? new Date(t.date + 'T12:00') : null);
       const tm = rest.length && /\d(:\d\d)?\s*(AM|PM)/i.test(rest[0]) ? rest.shift().split(' to ')[0].replace(/^(\d+:\d\d)$/, m => m + (/PM/i.test(rest0[0]) ? ' PM' : ' AM'))
         : (t.start ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
-      const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.getDate()}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
+      const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.toLocaleDateString([], { day: 'numeric' })}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
+      const sent = t.kind === 'class' ? sentFor({ eventId: t.eventId, title, start: t.start }) : '';
       return `<div class="card ${t.kind}"><div class="calrow">${tile}<div style="flex:1;min-width:0"><div class="top"><div><div class="title">${esc(title)}</div>
-        <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div><div class="sub">⏰ Books ${fmtWhen(t.opensAt)}</div></div>
+        <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div><div class="sub">⏰ Books ${fmtWhen(t.opensAt)}</div>${sent}</div>
         <span class="tag ${esc(t.status)}">${esc(t.status)}</span></div>
         ${t.kind === 'class' && t.start ? (() => { const on = othersOn({ eventId: t.eventId, title: t.title, start: t.start }); return on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''; })() : ''}
         <div class="actions"><button class="link" data-test="${esc(t.key)}">Test now</button>${t.kind === 'class' && t.start && G.length ? `<button class="link" data-tinvite="${T.indexOf(t)}">Invite</button>` : ''}</div></div></div></div>`; }).join('')
@@ -720,8 +735,8 @@ $('#main').onclick = async e => {
   }
   if (d.edit) openSheet(S.wishes.find(w => w.id === d.edit));
   if (d.addaway) openSheet(null, null, true);
-  if (d.invite !== undefined) { const b = window._B[+d.invite]; const dt = new Date(b.start); return openInvite({ title: b.title, eventId: b.eventId, date: b.date || ymdL(dt), time: b.time, start: b.start, startMin: dt.getHours() * 60 + dt.getMinutes() }); }
-  if (d.tinvite !== undefined) { const t = window._T[+d.tinvite]; const dt = new Date(t.start); return openInvite({ title: t.title, eventId: t.eventId, date: t.date, time: dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), start: t.start, startMin: dt.getHours() * 60 + dt.getMinutes() }); }
+  if (d.invite !== undefined) { const b = window._B[+d.invite]; const dt = new Date(b.start); return openInvite({ title: b.title, eventId: b.eventId, date: b.date || clubYmd(dt), time: b.time, start: b.start, startMin: clubMin(dt) }); }
+  if (d.tinvite !== undefined) { const t = window._T[+d.tinvite]; const dt = new Date(t.start); return openInvite({ title: t.title, eventId: t.eventId, date: t.date, time: dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), start: t.start, startMin: clubMin(dt) }); }
   if (d.join) { const [g1, i1, n1] = d.join.split('|'); return joinInvite(g1, i1, n1); }
   if (d.decline) { const [g1, i1, ns] = d.decline.split('|'); await rpc('lb_group_invite_answer', { p_group: g1, p_id: i1, p_answers: Object.fromEntries(ns.split(',').map(n => [n, 'no'])) }); toast('Let them know you can’t make it'); return load(); }
   if (d.uninvite) { const [g1, i1] = d.uninvite.split('|'); if (!confirm('Cancel this invite?')) return; await rpc('lb_group_invite_cancel', { p_group: g1, p_id: i1 }); return load(); }
