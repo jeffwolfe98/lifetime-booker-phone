@@ -101,6 +101,10 @@
 .srow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);padding:5px 4px;border-top:1px solid var(--line)}.srow:first-of-type{border-top:0}
 .srow>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .srow .x{border:0;background:none;color:var(--mute);font-size:13px;padding:2px 6px;cursor:pointer}
+.tchips{display:flex;flex-wrap:wrap;gap:8px}
+.tchip{position:relative;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:14px;padding:10px 12px;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+.tchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tchip i{font-style:normal;font-size:11px;font-weight:800;background:var(--accent);color:#fff;border-radius:99px;padding:2px 6px;margin-right:6px}
 </style>
 </head>
 <body>
@@ -143,7 +147,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225202919';
+const BUILD = '20261225203822';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -201,7 +205,7 @@ function header() {
 }
 
 const personName = id => (S.people || []).find(p => p.id === id)?.name || '?';
-const fmtD = d => new Date(d + 'T12:00').toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' });
+const fmtD = d => new Date(d + 'T12:00Z').toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' });
 function wishText(w) {
   if (w.type === 'away') return { t: '✈️ Away', s: `${fmtD(w.from)} → ${fmtD(w.to)} · ${w.who?.length ? w.who.join(' & ') : 'everyone'} · no bookings these days` };
   const days = w.dates?.length ? w.dates.map(fmtD).join(', ') : w.days?.length ? w.days.map(d => DAYS[d]).join(' ') : 'Any day';
@@ -215,7 +219,7 @@ const normT = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').tri
 const whoOf = w => w.type === 'class' ? (w.who || []).map(first) : w.type === 'court' ? [first(personName(w.personId))] : [];
 const shareDay = (a, b) => {
   if (a.dates?.length && b.dates?.length) return a.dates.some(d => b.dates.includes(d));
-  const dayOf = d => new Date(d + 'T12:00').getDay();
+  const dayOf = d => new Date(d + 'T12:00Z').getDay();
   const da = a.dates?.length ? a.dates.map(dayOf) : (a.days?.length ? a.days : [0,1,2,3,4,5,6]);
   const db = b.dates?.length ? b.dates.map(dayOf) : (b.days?.length ? b.days : [0,1,2,3,4,5,6]);
   return da.some(d => db.includes(d));
@@ -265,6 +269,8 @@ const courtsOf = loc => {
 };
 const endMin = c => { const m = String(c.time || '').split(' to ')[1]?.match(/(\d+):(\d+)\s*(AM|PM)/i); if (!m) return c.start + 90; return (+m[1] % 12) * 60 + +m[2] + (/pm/i.test(m[3]) ? 720 : 0); };
 const idDate = id => { try { return atob(id).split(':').pop(); } catch { return null; } };
+const addYmd = (ymd, n) => new Date(Date.parse(ymd + 'T12:00Z') + n * 864e5).toISOString().slice(0, 10);
+const clubAt = (ymd, min) => { let t = Date.parse(ymd + 'T00:00Z') + min * 6e4 + 8 * 36e5; if (clubMin(new Date(t)) !== min % 1440) t -= 36e5; return new Date(t); }; // Pacific wall time -> Date
 const ymdL = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function courtDays() {
   const busy = {};                                    // date -> [{s,e,courts,title}]
@@ -272,31 +278,32 @@ function courtDays() {
     if (!/pickleball/i.test((c.location || '') + ' ' + c.title)) continue;
     for (const id of c.ids || []) { const d = idDate(id); if (!d) continue; (busy[d] = busy[d] || []).push({ s: c.start, e: endMin(c), courts: courtsOf(c.location), title: c.title }); }
   }
-  const out = [], now = new Date();
+  const out = [], today = clubYmd(new Date());
   for (let i = 0; i < 15; i++) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), date = ymdL(day);
-    if (!CDAYS.includes(day.getDay())) continue;
+    const date = addYmd(today, i), day = new Date(date + 'T12:00Z'), dow = day.getUTCDay();
+    if (!CDAYS.includes(dow)) continue;
     const posted = Object.keys(busy).length ? Object.keys(busy).sort().pop() : '';
     let B = busy[date] || [], guessFrom = null;
     if (!B.length && date > posted) {                  // schedule not posted yet: use the same weekday a week earlier
-      for (let k = 7; k <= 14 && !B.length; k += 7) { const p = ymdL(new Date(day.getFullYear(), day.getMonth(), day.getDate() - k)); if (busy[p]?.length) { B = busy[p]; guessFrom = p; } }
+      for (let k = 7; k <= 14 && !B.length; k += 7) { const p = addYmd(date, -k); if (busy[p]?.length) { B = busy[p]; guessFrom = p; } }
     }
     const segs = [];                                   // 15-min steps -> free courts
-    const [OPEN_MIN, CLOSE_MIN] = courtHours(day.getDay());
+    const [OPEN_MIN, CLOSE_MIN] = courtHours(dow);
     for (let t = OPEN_MIN; t < CLOSE_MIN; t += 15) {
       const free = COURTS.filter(k => !B.some(b => b.courts.includes(k) && b.s < t + 15 && b.e > t)).join(',');
       const last = segs[segs.length - 1];
       if (last && last.free === free) last.e = t + 15; else segs.push({ s: t, e: t + 15, free });
     }
     const gaps = segs.filter(g => g.free && g.e - g.s >= 60).map(g => ({ ...g, courts: g.free.split(',').map(Number) }));
-    const opens = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 8, 9, 0);
-    const mine = (S.booked || []).filter(b => b.kind === 'court' && ymdL(new Date(b.start)) === date);
+    const opens = clubAt(addYmd(date, -8), 540);
+    const mine = (S.booked || []).filter(b => b.kind === 'court' && clubYmd(new Date(b.start)) === date);
     const raw = S.open_courts?.days?.[date] || null, live = {};
     if (raw) for (const x of raw) { const m = x.time.match(/(\d+):(\d+)\s*(AM|PM)/i); if (!m) continue; const t = (+m[1] % 12) * 60 + +m[2] + (/pm/i.test(m[3]) ? 720 : 0); (live[t] = live[t] || []).push(String(x.court).replace(/\D+/g, '')); }
     out.push({ date, day, gaps, programs: B.length, opens, mine, guessFrom, live: raw ? live : null });
   }
   return out;
 }
+const tPrev = w => { const ts = (w.times || []).filter(t => /^\d{1,2}:\d{2}$/.test(t)); return ts.length ? '→ ' + ts.map(t => hm(tmin(t)) + ' – ' + hm(tmin(t) + (w.duration || 90))).join(' · ') : '24-hour times, e.g. 18:00 for 6 PM.'; };
 const hm = m => fmt12(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
 function renderCourts(m) {
   if (!CAT) { m.innerHTML = '<h2>Courts</h2><div class="empty">Loading the schedule…</div>'; return; }
@@ -322,17 +329,17 @@ function renderCourts(m) {
 }
 function liveWish(ref) {
   const [date, t, free] = ref.split('|'), T = +t, hh = String(Math.floor(T / 60)).padStart(2, '0') + ':' + String(T % 60).padStart(2, '0');
-  const next = courtDays().find(x => x.date === date)?.live?.[T + 30] || [];
-  const ninety = free.split(',').some(c => next.includes(c));
+  const live = courtDays().find(x => x.date === date)?.live || {};
+  let e = T + 30; while ((live[e] || []).some(c => free.split(',').includes(c)) && e - T < 180) e += 30;
+  const ninety = e - T >= 90;
   const me = (S.people || []).find(p => WHO && first(p.name) === WHO.toLowerCase()) || (S.people || []).find(p => p.holder) || (S.people || [])[0];
-  openSheet({ type: 'court', pick: true, personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times: [hh], duration: ninety ? 90 : 60, courts: free.split(',').map(n => 'Court ' + n) });
+  openSheet({ type: 'court', pick: true, personId: me?.id, dates: [date], days: [new Date(date + 'T12:00Z').getUTCDay()], times: [hh], duration: ninety ? 90 : e - T >= 60 ? 60 : 30, win: { s: T, e: Math.max(e, T + 30) }, courts: free.split(',').map(n => 'Court ' + n) });
 }
 function gapWish(ref) {
   const [date, s, e, free] = ref.split('|'); const S0 = +s, E0 = +e;
-  const dur = E0 - S0 >= 90 ? 90 : 60, times = [];
-  for (let t = S0; t + dur <= E0; t += 30) times.push(String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'));
+  const dur = E0 - S0 >= 90 ? 90 : 60, times = [String(Math.floor(S0 / 60)).padStart(2, '0') + ':' + String(S0 % 60).padStart(2, '0')];
   const me = (S.people || []).find(p => WHO && first(p.name) === WHO.toLowerCase()) || (S.people || []).find(p => p.holder) || (S.people || [])[0];
-  openSheet({ type: 'court', pick: true, personId: me?.id, dates: [date], days: [new Date(date + 'T12:00').getDay()], times, duration: dur, courts: free.split(',').map(n => 'Court ' + n) });
+  openSheet({ type: 'court', pick: true, personId: me?.id, dates: [date], days: [new Date(date + 'T12:00Z').getUTCDay()], times, duration: dur, win: { s: S0, e: E0 }, courts: free.split(',').map(n => 'Court ' + n) });
 }
 // ---------- group: who's going, waitlists, invites ----------
 const lc = x => String(x || '').toLowerCase();
@@ -341,7 +348,7 @@ const myShare = () => { for (const g of G) { const sh = (g.shares || []).find(x 
 const othersOn = r => { const out = []; for (const g of G) for (const sh of g.shares || []) { if (sh.hid === g.me) continue; for (const x of sh.items || []) if ((r.eventId && x.eventId === r.eventId) || (!r.eventId && x.title === r.title && sameStart(x.start, r.start))) out.push(x); } return out; };
 const statusTxt = x => x.status === 'waitlist' ? 'waitlist' + (x.pos ? ' #' + x.pos : '') : 'signed up';
 const otherPeople = () => { const out = []; for (const g of G) for (const m of g.members || []) if (m.hid !== g.me) for (const p of m.people || []) out.push({ name: p, gid: g.id, label: m.label }); return out; };
-const whenTxt = d => { const dt = d.start ? new Date(d.start) : new Date(d.date + 'T12:00'); return dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + (d.start ? ' · ' + dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : (d.time ? ' · ' + String(d.time).split(' to ')[0] : '')); };
+const whenTxt = d => { const dt = d.start ? new Date(d.start) : new Date(d.date + 'T12:00Z'); return dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + (d.start ? ' · ' + dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : (d.time ? ' · ' + String(d.time).split(' to ')[0] : '')); };
 function inviteLines(g, inv) {
   const d = inv.data || {}, on = othersOn(d);
   return (d.to || []).map(n => { const a = (inv.answers || {})[n], x = on.find(o => o.who.map(lc).includes(lc(n)));
@@ -410,7 +417,7 @@ async function joinInvite(gid, iid, person) {
   const sm = dt ? clubMin(dt) : d.startMin;
   if (sm == null || !d.date) return toast('This invite is missing its time');
   const hh = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  const w = { id: newId(), type: 'class', once: true, grabOpen: true, who: [person], names: [d.title], instructors: [], dates: [d.date], days: [new Date(d.date + 'T12:00').getDay()], from: hh(Math.max(0, sm - 5)), to: hh(Math.min(1439, sm + 5)), perDay: 1, note: 'Invite from ' + (d.fromName || '') };
+  const w = { id: newId(), type: 'class', once: true, grabOpen: true, who: [person], names: [d.title], instructors: [], dates: [d.date], days: [new Date(d.date + 'T12:00Z').getDay()], from: hh(Math.max(0, sm - 5)), to: hh(Math.min(1439, sm + 5)), perDay: 1, note: 'Invite from ' + (d.fromName || '') };
   await saveWishes([...(S.wishes || []), w]);
   await rpc('lb_group_invite_answer', { p_group: gid, p_id: iid, p_answers: { [person]: 'yes' } });
   toast(person + ' is in — the computer books it within a minute'); await load();
@@ -426,7 +433,7 @@ function render() {
     for (const r of myShare()) {
       const hit = B.find(b => b.kind !== 'court' && b.title === r.title && sameStart(b.start, r.start));
       if (hit) Object.assign(hit, { eventId: r.eventId, status: r.status, pos: r.pos, date: r.date, time: r.time });
-      else if (r.start || r.date) B.push({ kind: 'class', title: r.title, start: r.start || (r.date + 'T12:00'), who: r.who, eventId: r.eventId, status: r.status, pos: r.pos, date: r.date, time: r.time, manual: true });
+      else if (r.start || r.date) B.push({ kind: 'class', title: r.title, start: r.start || (r.date + 'T12:00Z'), who: r.who, eventId: r.eventId, status: r.status, pos: r.pos, date: r.date, time: r.time, manual: true });
     }
     B.sort((a, b) => new Date(a.start) - new Date(b.start));
     for (let i = B.length - 1; i >= 0; i--) if (!inList(B[i].who) || new Date(B[i].start) < Date.now() - 3600000) B.splice(i, 1);
@@ -447,7 +454,7 @@ function render() {
       const [title0, ...rest0] = t.label.split(' · ');
       const title = t.title || title0;
       const rest = rest0.filter(x => !/^\d{4}-\d{2}-\d{2}$/.test(x.trim()));
-      const when = t.start ? new Date(t.start) : (t.date ? new Date(t.date + 'T12:00') : null);
+      const when = t.start ? new Date(t.start) : (t.date ? new Date(t.date + 'T12:00Z') : null);
       const tm = rest.length && /\d(:\d\d)?\s*(AM|PM)/i.test(rest[0]) ? rest.shift().split(' to ')[0].replace(/^(\d+:\d\d)$/, m => m + (/PM/i.test(rest0[0]) ? ' PM' : ' AM'))
         : (t.start ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
       const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.toLocaleDateString([], { day: 'numeric' })}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
@@ -622,18 +629,22 @@ function openSheet(w, gid, away) {
         <label class="f">Book under</label><div class="chips">${people.map(p => `<button class="chip ${w.personId === p.id ? 'on' : ''}" data-person="${p.id}">${esc(p.name)}</button>`).join('')}</div>
         <div class="hint">Courts book under that person’s own Life Time login. One court per person per day.</div>
         ${w.dates?.length ? `<label class="f">Date</label><div class="chip on" style="display:inline-block">One time · ${w.dates.map(fmtD).join(', ')}</div>` : `<label class="f">Days</label><div class="chips">${DAYS.map((d, i) => `<button class="chip ${w.days.includes(i) ? 'on' : ''}" data-day="${i}">${d}</button>`).join('')}</div>`}
-        <label class="f">Start times, favorite first</label><input type="text" id="times" value="${esc((w.times || []).join(', '))}" placeholder="08:00, 08:30, 07:30">
-        <div class="hint">24-hour times, e.g. 18:00 for 6 PM.</div>
+        <label class="f">Length</label><div class="chips">${[30, 60, 90].map(n => `<button class="chip ${w.duration === n ? 'on' : ''}" data-dur="${n}" ${w.win && w.win.e - w.win.s < n ? 'disabled style="opacity:.35"' : ''}>${n} min</button>`).join('')}</div>
+        ${w.duration === 30 ? '<div class="hint">Handy for a warm-up before open play.</div>' : ''}
+        ${w.win ? `<label class="f">Time · tap in order of preference</label><div class="tchips">${(() => { const out = []; for (let t = w.win.s; t + w.duration <= w.win.e; t += 30) { const k = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'), r = (w.times || []).indexOf(k); out.push(`<button class="tchip ${r >= 0 ? 'on' : ''}" data-tpick="${k}">${r >= 0 ? `<i>${r + 1}</i>` : ''}${hm(t)} – ${hm(t + w.duration)}</button>`); } return out.join(''); })()}</div>
+        <div class="hint">${(w.times || []).length > 1 ? 'It tries #1 first, then the next.' : 'Tap more times as backups if you like.'}</div>`
+        : `<label class="f">Start times, favorite first</label><input type="text" id="times" value="${esc((w.times || []).join(', '))}" placeholder="08:00, 08:30, 07:30">
+        <div class="hint" id="tprev">${tPrev(w)}</div>`}
         <label class="f">Favorite courts (optional)</label><input type="text" id="favcourts" inputmode="numeric" value="${esc((w.courts || []).map(c => String(c).replace(/\D+/g, '')).join(', '))}" placeholder="3, 1">
         <div class="hint">Court numbers, best first. It tries these first at each time; if none are free it takes any open court.</div>
-        <label class="f">Length</label><div class="chips">${[90, 60].map(n => `<button class="chip ${w.duration === n ? 'on' : ''}" data-dur="${n}">${n} min</button>`).join('')}</div>`}
-      ${w.pick ? `<button class="btn" id="bookOnce">Book this one time</button><div class="hint" style="text-align:center;margin:-4px 0 10px">${new Date(w.dates[0] + 'T12:00') - Date.now() < 8 * 864e5 ? 'Books within a minute if it’s still open.' : 'Grabs it the moment booking opens.'}</div><button class="btn ghost" id="saveW">Add to wish list · every ${DAYS[w.days[0]]}</button>` : `<button class="btn" id="saveW">${isNew && w.type !== 'away' ? 'Add to wish list' : 'Save'}</button>`}
+`}
+      ${w.pick ? `<button class="btn" id="bookOnce">Book this one time</button><div class="hint" style="text-align:center;margin:-4px 0 10px">${new Date(w.dates[0] + 'T12:00Z') - Date.now() < 8 * 864e5 ? 'Books within a minute if it’s still open.' : 'Grabs it the moment booking opens.'}</div><button class="btn ghost" id="saveW">Add to wish list · every ${DAYS[w.days[0]]}</button>` : `<button class="btn" id="saveW">${isNew && w.type !== 'away' ? 'Add to wish list' : 'Save'}</button>`}
       <button class="btn ghost" id="cancelW">Cancel</button>`;
   };
   const read = () => {
     if (w.type === 'away') { w.from = $('#awFrom').value; w.to = $('#awTo').value; return; }
     if (w.type === 'class') { w.names = list($('#names').value); w.instructors = list($('#instructors').value); w.spots = spotList($('#favspots').value); w.from = $('#from').value; w.to = $('#to').value; }
-    else { w.times = list($('#times').value).map(t => t.padStart(5, '0')); w.courts = spotList($('#favcourts').value).map(n => 'Court ' + n); }
+    else { if ($('#times')) w.times = list($('#times').value).map(t => t.padStart(5, '0')); w.courts = spotList($('#favcourts').value).map(n => 'Court ' + n); }
   };
   draw();
   const useClass = c => {
@@ -643,7 +654,7 @@ function openSheet(w, gid, away) {
     draw(); toast(`${c.title} · ${DAYS[c.day]} ${fmt12(hhmm(c.start))}`);
   };
   if (!CAT) loadCatalog().then(() => { if ($('#sheet').classList.contains('open')) { read(); draw(); } });
-  $('#sheet').oninput = e => { if (e.target.id === 'pickQ') { PK.q = e.target.value; $('#pickBody').innerHTML = pickPage(PK); document.querySelectorAll('[data-pcat]').forEach(b => b.classList.toggle('on', !PK.q && b.dataset.pcat === PK.cat)); } };
+  $('#sheet').oninput = e => { if (e.target.id === 'times' && $('#tprev')) { $('#tprev').textContent = tPrev({ ...w, times: list(e.target.value).map(t => t.padStart(5, '0')) }); return; } if (e.target.id === 'pickQ') { PK.q = e.target.value; $('#pickBody').innerHTML = pickPage(PK); document.querySelectorAll('[data-pcat]').forEach(b => b.classList.toggle('on', !PK.q && b.dataset.pcat === PK.cat)); } };
   $('#sheet').onclick = async e => {
     const d = e.target.dataset;
     const pb = e.target.closest('[data-pcat],[data-ptitle],[data-pidx],[data-pback]');
@@ -662,12 +673,15 @@ function openSheet(w, gid, away) {
     if (d.who) { read(); w.who = w.who.includes(d.who) ? w.who.filter(x => x !== d.who) : [...w.who, d.who]; draw(); }
     if (d.day) { read(); const i = Number(d.day); w.days = w.days.includes(i) ? w.days.filter(x => x !== i) : [...w.days, i].sort(); draw(); }
     if (d.person) { read(); w.personId = d.person; draw(); }
-    if (d.dur) { read(); w.duration = Number(d.dur); draw(); }
+    if (d.dur) { read(); w.duration = Number(d.dur);
+      if (w.win) { const fits = k => { const m = tmin(k); return m >= w.win.s && m + w.duration <= w.win.e; }; w.times = (w.times || []).filter(fits); if (!w.times.length) w.times = [String(Math.floor(w.win.s / 60)).padStart(2, '0') + ':' + String(w.win.s % 60).padStart(2, '0')]; }
+      draw(); }
+    if (d.tpick) { const i = w.times.indexOf(d.tpick); if (i >= 0) w.times.splice(i, 1); else w.times.push(d.tpick); draw(); }
     if (e.target.id === 'cancelW') closeSheet();
     if (e.target.id === 'bookOnce') { w.once = true; e.target.id = 'saveW'; }
     else if (e.target.id === 'saveW' && w.pick) { delete w.dates; delete w.once; }
     if (e.target.id === 'saveW') {
-      read(); delete w.pick;
+      read(); if (w.type === 'court' && !(w.times || []).length) return toast('Pick at least one time'); delete w.pick; delete w.win;
       if (group) {
         if (!w.people?.length) return toast('Pick who’s going');
         if (!w.names.length) return toast('Pick at least one class name');
