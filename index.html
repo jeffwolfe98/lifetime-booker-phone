@@ -253,7 +253,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225214717';
+const BUILD = '20261225215240';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -279,6 +279,9 @@ async function rpc(fn, args) {
 let S = null, G = [], tab = 'booked';
 // ---------- who to show (each phone remembers its own choice) ----------
 let WHO = localStorage.getItem('lbWho') || '';
+let ME = localStorage.getItem('lbMe') || ''; // who uses this phone (signs invites)
+const isMe = n => !!ME && lc(n) === lc(ME);
+let meAsked = false;
 const AV = ['#3a6ea5', '#c0587e', '#3f8f6b', '#c77d2e', '#7a5bb5', '#4a9bb0'];
 const first = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
 const peopleNames = () => { const p = CAT?.participants?.length ? CAT.participants : (S?.people || []).map(p => p.name.split(/\s+/)[0]); return [...new Set(p)]; };
@@ -295,7 +298,7 @@ function renderPeople() {
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); }
 
 async function load() {
-  try { S = await rpc('lb_get', {}); try { G = (await rpc('lb_group_state', {})) || []; } catch {} if (!CAT) await loadCatalog(); render(); }
+  try { S = await rpc('lb_get', {}); try { G = (await rpc('lb_group_state', {})) || []; } catch {} if (!CAT) await loadCatalog(); render(); if (!ME && !meAsked && peopleNames().length > 1 && !$('#sheet').classList.contains('open')) { meAsked = true; openMe(true); } }
   catch (e) { $('#statusText').textContent = 'Can’t reach the server'; $('#dot').className = 'dot off'; }
 }
 
@@ -469,7 +472,8 @@ function sentFor(item) {
     for (const n of d.to || []) { const a = (inv.answers || {})[n], x = on.find(o => o.who.map(lc).includes(lc(n)));
       const ic = x ? (x.status === 'waitlist' ? ' ⏳' + (x.pos ? '#' + x.pos : '') : ' ✅') : a === 'yes' ? ' 👍' : a === 'no' ? ' ❌' : '';
       const tip = x ? statusTxt(x) : a === 'yes' ? 'joining' : a === 'no' ? "can't make it" : 'no answer yet';
-      out.push('<span class="invp" title="Invited ' + esc(n) + ' · ' + tip + '">📨 ' + esc(n) + ic + '</span>'); } }
+      const by = d.fromName && !isMe(d.fromName) ? esc(d.fromName) + ' ' : '';
+      out.push('<span class="invp" title="' + (by ? esc(d.fromName) : 'You') + ' invited ' + esc(n) + ' · ' + tip + '">' + by + '📨 ' + esc(n) + ic + '</span>'); } }
   return out.length ? '<div class="invps">' + out.join('') + '</div>' : '';
 }
 function invitesHtml(incomingOnly) {
@@ -486,12 +490,13 @@ function invitesHtml(incomingOnly) {
         + '<button class="link" data-decline="' + g.id + '|' + inv.id + '|' + esc(open.join(',')) + '">No thanks</button></div></div>');
     } else if (!incomingOnly) {
       const short = String(d.title || '').replace(/^Pickleball\s+/i, '').replace(/:\s*DUPR.*$/i, '');
-      sent.push('<div class="srow"><span>📨 ' + esc(short) + ' · ' + esc(whenTxt(d)) + '</span>' + sentFor(d).replace('class="invps"', 'class="invps" style="margin:0"').replace(/📨 /g, '')
+      const by = d.fromName && !isMe(d.fromName) ? esc(d.fromName) : 'You';
+      sent.push('<div class="srow"><span><b>' + by + '</b> 📨 ' + esc(short) + ' · ' + esc(whenTxt(d)) + '</span>' + sentFor(d).replace('class="invps"', 'class="invps" style="margin:0"').replace(/<span class="invp"([^>]*)>[^<📨]*📨 /g, '<span class="invp"$1>')
         + '<button class="x" title="Cancel invite" data-uninvite="' + g.id + '|' + inv.id + '">✕</button></div>');
     }
   }
   return (rows.length ? '<h2 style="font-size:20px;margin:6px 4px 10px">Invites</h2>' + rows.join('') : '')
-    + (sent.length ? '<div class="sentbox"><div class="slbl">Invites you sent</div>' + sent.join('') + '</div>' : '');
+    + (sent.length ? '<div class="sentbox"><div class="slbl">Invites sent from your household</div>' + sent.join('') + '</div>' : '');
 }
 function openInvite(d) {
   const ppl = otherPeople();
@@ -509,8 +514,9 @@ function openInvite(d) {
     if (e.target.id === 'invCancel') return closeSheet();
     if (e.target.id === 'invSend') {
       if (!pick.size) return toast('Pick who to invite');
+      if (!ME) { closeSheet(); return openMe(false, () => openInvite(d)); }
       const gid = ppl.find(p => pick.has(p.name)).gid;
-      const data = { title: d.title, eventId: d.eventId || null, date: d.date, time: d.time || '', start: d.start, startMin: d.startMin, to: [...pick], fromName: WHO || peopleNames()[0] || 'Someone' };
+      const data = { title: d.title, eventId: d.eventId || null, date: d.date, time: d.time || '', start: d.start, startMin: d.startMin, to: [...pick], fromName: ME || WHO || peopleNames()[0] || 'Someone' };
       closeSheet();
       try { await rpc('lb_group_invite', { p_group: gid, p_data: data }); await load(); toast('✅ Invite sent to ' + data.to.join(' & ') + ' — it shows on the class card'); } catch (err) { toast('Could not send: ' + err.message); }
     }
@@ -627,6 +633,8 @@ function render() {
     const live = S.settings?.dryRun === false;
     const AW = (S.wishes || []).filter(w => w.type === 'away').sort((a, b) => a.from.localeCompare(b.from));
     m.innerHTML = `<h2>More</h2>
+      <div class="card"><div class="title">🙋 This phone is</div><div class="sub">Used to sign invites (so Colton sees who invited him) and to tell your phones apart.</div>
+        <div class="chips" style="margin-top:10px">${peopleNames().map(n => `<button class="chip ${isMe(n) ? 'on' : ''}" data-setme="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
       <div class="card"><div class="title">📲 Add another phone</div><div class="sub">Send this phone's private link to someone in your household (Messages or AirDrop). They open it in Safari, then Share → Add to Home Screen. Anyone with the link can see and change your list, so only send it to family.</div>
         <div class="actions"><button class="btn" data-sharelink="1" style="width:100%">Share link to another phone</button></div></div>
       <div class="card"><div class="title">✈️ Vacation / away</div><div class="sub">Nothing books for these people from the day you leave through the day you're back. Classes after that still book, so they're ready when you return.</div>
@@ -977,6 +985,17 @@ function openGoal(g) {
   $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
 }
 
+function openMe(first, then) {
+  $('#sheet').innerHTML = `<h2 style="margin-top:0">Who's using this phone?</h2><div class="sub">So invites say who sent them. You can change it later in More.</div>
+    <div class="chips" style="margin:14px 0 6px">${peopleNames().map(n => `<button class="chip" data-me="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    ${first ? '<button class="btn ghost" id="meLater" style="margin-top:10px">Not now</button>' : ''}`;
+  $('#sheet').onclick = e => {
+    const n = e.target.dataset.me;
+    if (n) { ME = n; localStorage.setItem('lbMe', ME); if (first && !WHO) { WHO = n; localStorage.setItem('lbWho', WHO); } closeSheet(); render(); if (then) then(); }
+    if (e.target.id === 'meLater') closeSheet();
+  };
+  $('#sheet').classList.add('open'); $('#sheetBg').classList.add('open');
+}
 function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); }
 $('#sheetBg').onclick = closeSheet;
 $('#fab').onclick = () => openSheet();
@@ -995,6 +1014,7 @@ document.querySelector('nav').onclick = e => {
 
 $('#main').onclick = async e => {
   const d = e.target.dataset;
+  if (d.setme) { ME = d.setme; localStorage.setItem('lbMe', ME); render(); toast('This phone is ' + ME + "'s"); }
   if (d.sharelink) { const url = location.origin + location.pathname + '?k=' + KEY;
     try { if (navigator.share) await navigator.share({ title: 'Lifetime Booker', text: 'Open in Safari, then Share → Add to Home Screen', url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (err) { if (err?.name !== 'AbortError') { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch {} } } }
   if (d.cmd || d.test) {
