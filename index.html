@@ -90,6 +90,11 @@
   .sw.on { background:#34c759; } .sw.on::after { left:22px; }
   code { background:var(--chip-bg); padding:2px 6px; border-radius:6px; font-size:13px; word-break:break-all; }
   .toast { position:fixed; left:50%; top: calc(env(safe-area-inset-top) + 12px); transform:translateX(-50%); background:#111; color:#fff; padding:10px 16px; border-radius:14px; font-size:14px; z-index:30; display:none; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+.calrow{display:flex;gap:12px;align-items:flex-start}
+.cal{width:52px;flex:none;border-radius:14px;overflow:hidden;text-align:center;background:var(--field);border:1px solid var(--line)}
+.cal .cd{background:var(--ink);color:var(--bg);font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 0}
+.cal .cn{font-size:22px;font-weight:800;line-height:1.1;padding-top:3px}.cal .cm{font-size:10px;opacity:.6;font-weight:700;padding-bottom:4px}
+.ctime{color:var(--ink,#1a1a1a)}
 </style>
 </head>
 <body>
@@ -127,7 +132,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225200521';
+const BUILD = '20261225201132';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -413,12 +418,18 @@ function render() {
   if (tab === 'upcoming') {
     const T = (S.upcoming || []).filter(t => hasName(t.label)); window._T = T;
     m.innerHTML = `<h2>To book</h2><div class="sub" style="margin:-4px 0 12px">Not booked yet — the computer grabs these the moment they open.</div>` + (T.length ? T.map(t => {
-      const [title, ...rest] = t.label.split(' · ');
-      return `<div class="card ${t.kind}"><div class="top"><div><div class="title">${esc(title)}</div>
-        <div class="sub">${esc(rest.join(' · '))}</div><div class="sub">Opens ${fmtWhen(t.opensAt)}</div></div>
+      const [title0, ...rest0] = t.label.split(' · ');
+      const title = t.title || title0;
+      const rest = rest0.filter(x => !/^\d{4}-\d{2}-\d{2}$/.test(x.trim()));
+      const when = t.start ? new Date(t.start) : (t.date ? new Date(t.date + 'T12:00') : null);
+      const tm = rest.length && /\d(:\d\d)?\s*(AM|PM)/i.test(rest[0]) ? rest.shift().split(' to ')[0].replace(/^(\d+:\d\d)$/, m => m + (/PM/i.test(rest0[0]) ? ' PM' : ' AM'))
+        : (t.start ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
+      const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.getDate()}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
+      return `<div class="card ${t.kind}"><div class="calrow">${tile}<div style="flex:1;min-width:0"><div class="top"><div><div class="title">${esc(title)}</div>
+        <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div><div class="sub">⏰ Books ${fmtWhen(t.opensAt)}</div></div>
         <span class="tag ${esc(t.status)}">${esc(t.status)}</span></div>
         ${t.kind === 'class' && t.start ? (() => { const on = othersOn({ eventId: t.eventId, title: t.title, start: t.start }); return on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''; })() : ''}
-        <div class="actions"><button class="link" data-test="${esc(t.key)}">Test now</button>${t.kind === 'class' && t.start && G.length ? `<button class="link" data-tinvite="${T.indexOf(t)}">Invite</button>` : ''}</div></div>`; }).join('')
+        <div class="actions"><button class="link" data-test="${esc(t.key)}">Test now</button>${t.kind === 'class' && t.start && G.length ? `<button class="link" data-tinvite="${T.indexOf(t)}">Invite</button>` : ''}</div></div></div></div>`; }).join('')
       : `<div class="empty">Nothing lined up yet. Add something to your wish list.</div>`)
       + `<button class="btn ghost" data-cmd="scan">Check the schedule now</button>`;
   }
