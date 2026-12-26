@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Booker">
 <meta name="robots" content="noindex">
-<link rel="apple-touch-icon" href="icon-seats.png">
+<link rel="apple-touch-icon" href="icon-soft.png"><link rel="icon" href="icon-soft.png">
 <title>Lifetime Booker</title>
 <style>
   :root { color-scheme: light dark;
@@ -211,7 +211,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261225213045';
+const BUILD = '20261225213441';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
