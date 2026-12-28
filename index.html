@@ -253,7 +253,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261226000026';
+const BUILD = '20261227233406';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -708,15 +708,23 @@ function classPicker(st) {
   return (st.title ? '' : '<input type="text" id="pickQ" placeholder="Search classes (e.g. barre, open play)" value="' + esc(st.q) + '" autocomplete="off">'
       + '<div class="chips" style="margin:10px 0 4px">' + ['', ...CAT_ORDER.filter(c => present.has(c))].map(c => '<button class="chip ' + (st.cat === c && !st.q ? 'on' : '') + '" data-pcat="' + esc(c) + '">' + (c || 'All') + '</button>').join('') + '</div>')
     + '<div id="pickBody" class="pbody">' + pickPage(st) + '</div>'
-    + (st.title ? '' : '<label class="f">Or paste a Life Time class link</label><div class="two"><input type="url" id="classLink" placeholder="https://my.lifetime.life/…eventId=…"><button class="btn" id="lookLink" style="margin:0">Use link</button></div>');
+    + (st.title ? '' : '<label class="f">Or paste a Life Time class link</label><div class="two"><input type="text" id="classLink" autocomplete="off" autocapitalize="off" placeholder="Paste the link or the whole share message"><button class="btn" id="lookLink" style="margin:0">Use link</button></div>');
 }
-function fromLink(url) {
-  const m = String(url).match(/eventId=([A-Za-z0-9%=_-]+)/);
-  if (!m) return { error: 'That link has no class in it.' };
-  const id = decodeURIComponent(m[1]);
-  const c = (CAT?.classes || []).find(c => (c.ids || []).includes(id));
+function fromLink(text) {
+  // Works with a bare link or a whole share message ("https://…classid=… Check out this awesome class, LIFE BARRE with Christine R. …")
+  text = String(text || '');
+  const m = text.match(/[?&](?:eventId|classid)=([A-Za-z0-9%=_-]+)/i);
+  const said = text.match(/class,\s*(.+?)\s+with\s+(.+?)\.(\s|$)/i);
+  const title = said?.[1]?.trim(), instructor = said?.[2]?.trim();
+  if (!m && !title) return { error: 'That link has no class in it.' };
+  const dec = v => { try { return atob(decodeURIComponent(v).replace(/-/g, '+').replace(/_/g, '/')); } catch { return decodeURIComponent(v); } };
+  const key = m ? dec(m[1]) : '';
+  const date = (key.match(/\d{4}-\d{2}-\d{2}/) || [])[0] || '';
+  const all = CAT?.classes || [];
+  let c = key && all.find(c => (c.ids || []).some(i => dec(i) === key));
+  if (!c && title) c = all.find(c => c.title.toLowerCase() === title.toLowerCase() && (!date || (c.ids || []).some(i => idDate(i) === date)) && (!instructor || !c.instructor || c.instructor.toLowerCase().startsWith(instructor.toLowerCase().split(' ')[0])));
   if (c) return { c };
-  let date = ''; try { date = (atob(id).match(/\d{4}-\d{2}-\d{2}/) || [])[0] || ''; } catch {}
+  if (title) return { partial: { title, instructor } };
   return { error: date ? `Couldn't find that class (${date}). Only the next 2 weeks are known — pick from the list instead.` : 'Couldn’t read that link.' };
 }
 function openSheet(w, gid, away) {
@@ -779,6 +787,10 @@ function openSheet(w, gid, away) {
     w.days = [c.day]; w.from = hhmm(c.start - 15); w.to = hhmm(c.start + 15);
     draw(); toast(`${c.title} · ${DAYS[c.day]} ${fmt12(hhmm(c.start))}`);
   };
+  const useLink = v => { const r = fromLink(v); if (r.c) return useClass(r.c);
+    if (r.partial) { read(); w.names = [r.partial.title]; w.instructors = r.partial.instructor ? [r.partial.instructor] : []; draw(); return toast(r.partial.title + ' — now pick the days and times'); }
+    toast(r.error); };
+  $('#sheet').onpaste = e => { if (e.target.id !== 'classLink') return; const v = e.clipboardData?.getData('text'); if (v && /lifetime\.life/i.test(v)) { e.preventDefault(); e.target.value = v; useLink(v); } };
   if (!CAT) loadCatalog().then(() => { if ($('#sheet').classList.contains('open')) { read(); draw(); } });
   $('#sheet').oninput = e => { if (e.target.id === 'times' && $('#tprev')) { $('#tprev').textContent = tPrev({ ...w, times: list(e.target.value).map(t => t.padStart(5, '0')) }); return; } if (e.target.id === 'pickQ') { PK.q = e.target.value; $('#pickBody').innerHTML = pickPage(PK); document.querySelectorAll('[data-pcat]').forEach(b => b.classList.toggle('on', !PK.q && b.dataset.pcat === PK.cat)); } };
   $('#sheet').onclick = async e => {
@@ -790,7 +802,7 @@ function openSheet(w, gid, away) {
       if (x.pback) PK.title = null;
       if (x.pidx) { PK.title = null; return useClass(CAT.classes[Number(x.pidx)]); }
       return draw(); }
-    if (e.target.id === 'lookLink') { const r = fromLink($('#classLink').value); return r.c ? useClass(r.c) : toast(r.error); }
+    if (e.target.id === 'lookLink') return useLink($('#classLink').value);
     if (d.group) { read(); group = d.group; w.people = []; draw(); }
     if (d.gp) { read(); const p = w.people || []; w.people = p.includes(d.gp) ? p.filter(x => x !== d.gp) : [...p, d.gp]; draw(); }
     if (d.type === 'away') { read(); group = null; w = { type: 'away', from: '', to: '', who: WHO ? [WHO] : [] }; return draw(); }
