@@ -253,7 +253,7 @@ const newId = () => Math.random().toString(16).slice(2, 10);
 
 // household secret: from the link (#k=...) once, then remembered on this phone
 // The connect code can come as ?k= or #k= (Messages' viewer drops #). Keep it in the URL so Add to Home Screen keeps it.
-const BUILD = '20261227233406';
+const BUILD = '20261227234026';
 // Auto-update: if the published page is newer than this copy, reload it (keeps the link's key).
 (async () => { try {
   const h = await (await fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' })).text();
@@ -451,6 +451,7 @@ function gapWish(ref) {
 // ---------- group: who's going, waitlists, invites ----------
 const lc = x => String(x || '').toLowerCase();
 const sameStart = (a, b) => a && b && Math.abs(new Date(a) - new Date(b)) < 90000;
+const calTile = when => `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.toLocaleDateString([], { day: 'numeric' })}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>`;
 const myShare = () => { for (const g of G) { const sh = (g.shares || []).find(x => x.hid === g.me); if (sh) return sh.items || []; } return []; };
 const othersOn = r => { const out = []; for (const g of G) for (const sh of g.shares || []) { if (sh.hid === g.me) continue; for (const x of sh.items || []) if ((r.eventId && x.eventId === r.eventId) || (!r.eventId && x.title === r.title && sameStart(x.start, r.start))) out.push(x); } return out; };
 const statusTxt = x => x.status === 'waitlist' ? 'waitlist' + (x.pos ? ' #' + x.pos : '') : 'signed up';
@@ -549,14 +550,19 @@ function render() {
     for (let i = B.length - 1; i >= 0; i--) if (!inList(B[i].who) || new Date(B[i].start) < Date.now() - 3600000) B.splice(i, 1);
     window._B = B;
     const BW = bookedWarnings(B);
-    m.innerHTML = invitesHtml() + `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => { const on = b.kind === 'court' ? [] : othersOn(b); return `<div class="card ${b.kind}"><div class="top"><div>
-        <div class="title">${esc(b.title)}</div><div class="sub">${fmtWhen(b.start)}</div>
-        ${whoPills((b.who || []).map(n => peopleNames().find(x => x.toLowerCase() === first(n)) || n))}${b.cancelBy ? `<div class="sub">Free cancel until ${fmtWhen(b.cancelBy)}</div>` : ''}
+    m.innerHTML = invitesHtml() + `<h2>Booked</h2>` + (B.length ? B.map((b, bi) => { const on = b.kind === 'court' ? [] : othersOn(b);
+        const when = new Date(b.start), tm = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        const loc = b.loc || '';
+        return `<div class="card ${b.kind}"><div class="calrow">${calTile(when)}<div style="flex:1;min-width:0"><div class="top"><div>
+        <div class="title">${esc(b.title)}</div>
+        ${whoPills((b.who || []).map(n => peopleNames().find(x => x.toLowerCase() === first(n)) || n))}
+        <div class="sub"><b class="ctime">${esc(tm)}</b>${loc ? ' · ' + esc(loc) : ''}</div>
+        ${b.cancelBy ? `<div class="sub">Free cancel until ${fmtWhen(b.cancelBy)}</div>` : ''}
         ${on.length ? `<div class="sub">👥 ${on.map(x => esc(x.who.join(' & ')) + ' ' + statusTxt(x)).join(' · ')}</div>` : ''}</div>
         <div style="text-align:right"><span class="tag ${BW[bi] ? 'warnt' : b.status === 'waitlist' ? 'warnt' : 'booked'}">${BW[bi] ? '⚠️ Check' : b.status === 'waitlist' ? 'Waitlist' + (b.pos ? ' #' + b.pos : '') : 'Booked'}</span>${b.kind !== 'court' ? sentFor(b) : ''}</div></div>${warnHtml(BW[bi] ? [BW[bi]] : null)}
-        ${b.kind !== 'court' && G.length ? `<div class="actions"><button class="link" data-invite="${bi}">Invite</button></div>` : ''}</div>`; }).join('')
+        ${b.kind !== 'court' && G.length ? `<div class="actions"><button class="link" data-invite="${bi}">Invite</button></div>` : ''}</div></div></div>`; }).join('')
       : `<div class="empty">Nothing booked yet.</div>`)
-      + `<div class="sub" style="margin-top:10px">Includes classes and waitlist spots from your Life Time account (checked every 30 min). 👥 shows when Colton, Lauren or anyone in your group is in the same class.</div>`;
+      + `<div class="sub" style="margin-top:10px">Everything on your Life Time account — classes, courts and waitlist spots, whether the app booked them or you did (checked every 30 min). 👥 shows when anyone in your group is in the same class.</div>`;
   }
   if (tab === 'upcoming') {
     const T = (S.upcoming || []).filter(t => hasName(t.label)); window._T = T;
@@ -570,7 +576,7 @@ function render() {
       const when = t.start ? new Date(t.start) : (t.date ? new Date(t.date + 'T12:00Z') : null);
       const tm = rest.length && /\d(:\d\d)?\s*(AM|PM)/i.test(rest[0]) ? rest.shift().split(' to ')[0].replace(/^(\d+:\d\d)$/, m => m + (/PM/i.test(rest0[0]) ? ' PM' : ' AM'))
         : (t.start ? when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
-      const tile = when ? `<div class="cal"><div class="cd">${when.toLocaleDateString([], { weekday: 'short' }).toUpperCase()}</div><div class="cn">${when.toLocaleDateString([], { day: 'numeric' })}</div><div class="cm">${when.toLocaleDateString([], { month: 'short' }).toUpperCase()}</div></div>` : '';
+      const tile = when ? calTile(when) : '';
       const sent = t.kind === 'class' ? sentFor({ eventId: t.eventId, title, start: t.start }) : '';
       return `<div class="card ${t.kind}"><div class="calrow">${tile}<div style="flex:1;min-width:0"><div class="top"><div><div class="title">${esc(title)}</div>${whoPills(who)}
         <div class="sub">${tm ? `<b class="ctime">${esc(tm)}</b>${rest.length ? ' · ' : ''}` : ''}${esc(rest.join(' · '))}</div><div class="sub">⏰ Books ${fmtWhen(t.opensAt)}</div></div>
